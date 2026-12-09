@@ -123,6 +123,11 @@ def t_used(c: Ctx, args: dict) -> dict:
     return {"product": p.name, "used": _num(taken), "left": _num(svc.in_stock(c.db, p.id))}
 
 
+def t_waste(c: Ctx, args: dict) -> dict:
+    from ..services import digest as dg
+    return dg.waste(c.db, c.hid, int(args.get("days") or 30))
+
+
 def t_product(c: Ctx, args: dict) -> dict:
     from .products import nutrition
     from ..services import prices, sizes
@@ -184,6 +189,8 @@ TOOLS = [
          "required": ["name"]}}}, ["items"]), t_add_to_list, True),
     ("tick_off", "Tick an item off the shopping list (bought), by name or id.",
      _schema({"name": {"type": "string"}, "id": {"type": "string"}}), t_tick, True),
+    ("waste", "What was thrown away in the last N days (default 30): items and the money it cost.",
+     _schema({"days": {"type": "integer"}}), t_waste, False),
     ("used", "Take something out of the pantry (eaten / used up, or thrown away).",
      _schema({"product": {"type": "string"}, "quantity": {"type": "number"},
               "thrown_away": {"type": "boolean"}}, ["product"]), t_used, True),

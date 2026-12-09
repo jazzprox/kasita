@@ -146,6 +146,43 @@ def send(title: str, message: str, tags: str = "shopping_cart", priority: str = 
     r.raise_for_status()
 
 
+def waste(db: Session, household_id: str, days: int = 30) -> dict:
+    """What ended up in the bin over the last `days` days: quantity and the money
+    it cost, per product (kind='spoil' events from the used tool / a spoiled entry)."""
+    since = (date.today() - timedelta(days=days))
+    rows = db.execute(
+        select(Product.name, StockEvent.quantity, StockEvent.unit_price)
+        .join(Product, Product.id == StockEvent.product_id)
+        .where(StockEvent.household_id == household_id, StockEvent.kind == "spoil",
+               StockEvent.at >= since)
+        .order_by(StockEvent.at.desc())
+    ).all()
+    h = db.get(Household, household_id)
+    cur = h.currency if h else "XCG"
+    items: list[dict] = []
+    total = Decimal(0)
+    qty = Decimal(0)
+    for name, q, price in rows:
+        q = abs(Decimal(str(q or 1)))
+        money = (q * price).quantize(Decimal("0.01")) if price is not None else None
+        total += money or Decimal(0)
+        qty += q
+        items.append({"name": name, "quantity": float(q),
+                      "money": float(money) if money is not None else None})
+    by = sorted(items, key=lambda i: -(i["money"] or 0))
+    return {"days": days, "count": len(items), "total": float(total), "currency": cur,
+            "items": items[:12], "top": [i["name"] for i in by[:5]]}
+
+
+def waste_message(w: dict | None) -> str | None:
+    if not w or not w["count"]:
+        return None
+    cur = w["currency"]
+    top = ", ".join(w["top"][:5])
+    return (f"Thrown away in {w['days']} days: {w['count']} item(s), "
+            f"{cur} {w['total']:.2f} — mostly {top}.")
+
+
 def forgotten_in_freezer(db: Session, household_id: str, days: int = 60, today: date | None = None) -> list[str]:
     """Freezer batches older than `days`: the monthly 'use these up' nudge."""
     today = today or date.today()

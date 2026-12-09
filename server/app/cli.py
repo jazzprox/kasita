@@ -55,6 +55,9 @@ def digest(kind: str, dry_run: bool) -> None:
             if kind == "expiry":
                 msg = dg.expiry_message(dg.expiring(db, h.id))
                 title, tags = f"{h.name}: use these soon", "hourglass_flowing_sand"
+            elif kind == "waste":
+                msg = dg.waste_message(dg.waste(db, h.id, days=30))
+                title, tags = f"{h.name}: what the bin got", "wastebasket"
             elif kind == "budget":
                 msg = dg.budget_alert(db, h.id)
                 title, tags = f"{h.name}: grocery budget", "money_with_wings"
@@ -84,6 +87,8 @@ def digest(kind: str, dry_run: bool) -> None:
             else:
                 from .services.prices import price_changes
                 msg = dg.weekly_message(dg.spending(db, h.id, days=7), price_changes(db, h.id, days=7))
+                if (w := dg.waste(db, h.id, days=30))["count"]:
+                    msg = (msg or "") + "\n" + dg.waste_message(w)
                 title, tags = f"{h.name}: groceries this week", "shopping_cart"
             if not msg:
                 print(f"{h.name}: nothing to send")
