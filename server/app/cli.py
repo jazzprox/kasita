@@ -147,7 +147,7 @@ def main() -> None:
     c.add_argument("--name", required=True)
     c.add_argument("--household")
     d = sub.add_parser("digest", help="push the expiry or weekly digest to ntfy")
-    d.add_argument("kind", choices=["expiry", "weekly", "freezer", "budget", "securo-month", "market"])
+    d.add_argument("kind", choices=["expiry", "weekly", "freezer", "budget", "waste", "securo-month", "market"])
     d.add_argument("--dry-run", action="store_true")
     g = sub.add_parser("geocode-stores", help="find stores without a location on the map (Nominatim)")
     g.add_argument("--redo", action="store_true", help="also look up stores found before (never hand-placed ones)")
