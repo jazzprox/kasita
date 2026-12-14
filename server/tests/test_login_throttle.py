@@ -92,3 +92,35 @@ def throttled_after_guesses(client):
     codes = [client.post("/api/auth/accept-invite", json={"token": t, "email": "jazz@example.com", "password": "bad-bad-bad-1"}).status_code
              for t in tokens]
     return codes == [401] * 5 + [429] * 2
+
+
+def test_the_owner_is_told_once_when_a_block_starts(client, monkeypatch):
+    from app.services import throttle
+    sent = []
+    monkeypatch.setattr(throttle, "notify", lambda kind, ip, email: sent.append((kind, ip, email)))
+    make_user()
+    for _ in range(8):
+        attempt(client)
+    assert sent == [("pair", "10.0.0.1", "jazz@example.com")]       # at the 5th failure only, not on every refusal
+    for i in range(20):
+        attempt(client, ip="10.0.0.9", email=f"nobody{i}@example.com")
+    assert ("ip", "10.0.0.9", "nobody19@example.com") in sent
+
+
+def test_the_alert_text_hides_most_of_the_address_and_a_failed_push_is_harmless(monkeypatch):
+    from app.services import digest, throttle
+    assert throttle.mask("Jazz@Example.com") == "j***@example.com"
+    posts = []
+    monkeypatch.setattr(digest, "send", lambda title, msg, **k: posts.append((title, msg, k)))
+    throttle.notify("pair", "10.0.0.1", "jazz@example.com")
+    import time
+    for _ in range(50):
+        if posts:
+            break
+        time.sleep(0.05)
+    assert posts and "j***@example.com" in posts[0][1] and "jazz@" not in posts[0][1] and posts[0][2]["tags"] == "lock"
+
+    def boom(*a, **k):
+        raise RuntimeError("ntfy is down")
+    monkeypatch.setattr(digest, "send", boom)
+    throttle.notify("ip", "10.0.0.1", "x@example.com")   # must not raise

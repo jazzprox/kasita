@@ -277,3 +277,30 @@ def test_different_names_still_make_different_products(client, jazz, ai):
     client.post(base, headers=h, json={"raw_text": "PINEAPPLE RINGS", "quantity": 1, "line_total": 7.89})
     c = client.post(f"/api/households/{hid}/receipts/{rid}/confirm", headers=h, json={}).json()
     assert c["created_products"] == 2
+
+
+def test_month_day_dates_from_us_style_tills_are_fixed():
+    from datetime import date
+    fix = receipts_svc.fix_swapped_date
+    up = date(2026, 10, 4)
+    assert fix(date(2026, 4, 10), up) == date(2026, 10, 4)      # "10/4/2026" read as day/month
+    assert fix(date(2026, 10, 3), up) == date(2026, 10, 3)      # plausible as read: untouched
+    assert fix(date(2026, 9, 28), up) == date(2026, 9, 28)      # a few days old: untouched
+    assert fix(date(2026, 9, 20), up) == date(2026, 9, 20)      # day > 12 cannot be swapped
+    assert fix(date(2026, 3, 2), up) == date(2026, 3, 2)        # swapped (2 March) is no closer: untouched
+    assert fix(None, up) is None
+
+
+def test_a_wrongly_ordered_date_is_corrected_when_the_receipt_is_read(client, jazz):
+    from datetime import date, datetime, timezone
+    from app.db import SessionLocal
+    from app.models import Receipt
+    _, hid = jazz
+    with SessionLocal() as db:
+        r = Receipt(household_id=hid, image_path="x", status="new", created_at=datetime(2026, 10, 4, 15, 0, tzinfo=timezone.utc))
+        db.add(r)
+        db.flush()
+        receipts_svc.apply_parsed(db, r, {**PARSED, "date": "2026-04-10"})
+        assert r.purchased_on == date(2026, 10, 4)
+        receipts_svc.apply_parsed(db, r, {**PARSED, "date": "2026-10-03"})
+        assert r.purchased_on == date(2026, 10, 3)

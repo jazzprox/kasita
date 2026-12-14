@@ -13,7 +13,7 @@ import json
 import logging
 import re
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -187,6 +187,22 @@ def _date(v) -> date | None:
         return None
 
 
+def fix_swapped_date(d: date | None, uploaded: date) -> date | None:
+    """Some tills print month/day/year ("10/4/2026" is 4 October) where Curaçao writes day/month. If the date read
+    is far from the day the photo was taken (older than 30 days, or in the future) and swapping day and month lands
+    within that window, the swapped date is the real one. Anything else is left alone."""
+    if d is None or d.day > 12:
+        return d
+    lo, hi = uploaded - timedelta(days=30), uploaded + timedelta(days=1)
+    if lo <= d <= hi:
+        return d
+    try:
+        swapped = date(d.year, d.day, d.month)
+    except ValueError:
+        return d
+    return swapped if lo <= swapped <= hi else d
+
+
 def _time(v) -> time | None:
     m = re.match(r"^\s*(\d{1,2})[:.](\d{2})", str(v or ""))
     if not m:
@@ -303,7 +319,8 @@ def apply_parsed(db: Session, receipt: Receipt, parsed: dict) -> None:
         raise ValueError(f"The AI could not read this receipt: {parsed['error']}")
     receipt.raw = parsed
     receipt.store_name = (parsed.get("store") or "")[:120] or None
-    receipt.purchased_on = _date(parsed.get("date")) or receipt.purchased_on
+    uploaded = (receipt.created_at or datetime.now(timezone.utc)).date()
+    receipt.purchased_on = fix_swapped_date(_date(parsed.get("date")), uploaded) or receipt.purchased_on
     receipt.purchased_time = _time(parsed.get("time")) or receipt.purchased_time
     receipt.currency = (parsed.get("currency") or "")[:3].upper() or _household_currency(db, receipt.household_id)
     receipt.total = _num(parsed.get("total"))
