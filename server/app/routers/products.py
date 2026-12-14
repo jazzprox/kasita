@@ -49,17 +49,61 @@ def nutrition(db: Session, p: Product) -> dict:
     return out
 
 
+def _chunks(items: list, n: int = 500):
+    for i in range(0, len(items), n):
+        yield items[i:i + n]
+
+
+_OUT_SKIP = ("barcodes", "in_stock", "next_best_before", "shareable", "runs_out_in_days", "photo_source",
+             "can_restore_photo", "nutriscore", "nova", "nutrients", "weighed")
+
+
+def products_out(db: Session, ps: list[Product]) -> list[ProductOut]:
+    """ProductOut for many products with a handful of queries in total (barcodes, stock, database ratings, usage
+    history), not ~7 per product: 102 products used to cost 700 queries. product_out() is the one-product case of
+    this, so there is a single set of rules. Same data as the per-product helpers nutrition(), in_stock(),
+    forecast() and contribute.shareable_barcode(), which tests/test_batch_products.py checks."""
+    if not ps:
+        return []
+    ids = [p.id for p in ps]
+    codes: dict[str, list[str]] = {}
+    for part in _chunks(ids):
+        for b in db.scalars(select(ProductBarcode).where(ProductBarcode.product_id.in_(part))):
+            codes.setdefault(b.product_id, []).append(b.barcode)
+    next_due: dict = {}
+    have: dict[str, Decimal] = {}
+    for part in _chunks(ids):
+        for pid, due, total in db.execute(
+                select(StockEntry.product_id, func.min(StockEntry.best_before), func.coalesce(func.sum(StockEntry.quantity), 0))
+                .where(StockEntry.product_id.in_(part), StockEntry.quantity > 0).group_by(StockEntry.product_id)):
+            next_due[pid], have[pid] = due, Decimal(total or 0)
+    cache: dict[str, BarcodeCache] = {}
+    for part in _chunks(sorted({c for cs in codes.values() for c in cs})):
+        for r in db.scalars(select(BarcodeCache).where(BarcodeCache.barcode.in_(part))):
+            cache[r.barcode] = r
+    from ..services.stock import forecast_many
+    runs = forecast_many(db, ids, have)
+    out = []
+    for p in ps:
+        cs = codes.get(p.id, [])
+        nutr = {"nutriscore": None, "nova": None, "nutrients": None}
+        for c in cs:   # the first of its barcodes a database rated wins, as in nutrition()
+            r = cache.get(c)
+            if r is not None and r.found and not c.startswith("W"):
+                for k in nutr:
+                    nutr[k] = nutr[k] or getattr(r, k)
+        fc = runs.get(p.id)
+        fields = {k: getattr(p, k) for k in ProductOut.model_fields if k not in _OUT_SKIP}
+        out.append(ProductOut(**fields, **nutr, weighed=any(c.startswith("W") for c in cs), barcodes=cs,
+                              in_stock=have.get(p.id, Decimal(0)), next_best_before=next_due.get(p.id),
+                              shareable=any(not (c in cache and cache[c].found) for c in cs),
+                              runs_out_in_days=round(fc[1], 1) if fc else None, photo_source=_photo_source(p.image_url),
+                              can_restore_photo=bool(p.db_image_url and p.image_url != p.db_image_url)))
+    return out
+
+
 def product_out(db: Session, p: Product) -> ProductOut:
-    nxt = db.scalar(select(func.min(StockEntry.best_before)).where(
-        StockEntry.product_id == p.id, StockEntry.quantity > 0))
-    skip = ("barcodes", "in_stock", "next_best_before", "shareable", "runs_out_in_days", "photo_source",
-            "can_restore_photo", "nutriscore", "nova", "nutrients", "weighed")
-    fields = {k: getattr(p, k) for k in ProductOut.model_fields if k not in skip}
-    return ProductOut(**fields, **nutrition(db, p), weighed=any(b.barcode.startswith("W") for b in p.barcodes),
-                      barcodes=[b.barcode for b in p.barcodes], in_stock=in_stock(db, p.id),
-                      next_best_before=nxt, shareable=contrib.shareable_barcode(db, p) is not None,
-                      runs_out_in_days=_runs_out(db, p), photo_source=_photo_source(p.image_url),
-                      can_restore_photo=bool(p.db_image_url and p.image_url != p.db_image_url))
+    return products_out(db, [p])[0]
 
 
 def _code_key(raw: str) -> str | None:
@@ -96,7 +140,7 @@ def list_products(q: str | None = None, include_archived: bool = False,
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Product.name.ilike(like), Product.brand.ilike(like), Product.category.ilike(like)))
-    return [product_out(db, p) for p in db.scalars(stmt.order_by(Product.name))]
+    return products_out(db, list(db.scalars(stmt.order_by(Product.name))))
 
 
 @router.post("/products", response_model=ProductOut, status_code=201)

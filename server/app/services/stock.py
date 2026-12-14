@@ -91,6 +91,19 @@ def open_one(db: Session, household_id: str, user_id: str | None, product: Produ
     return e
 
 
+def _use_rate(uses: list, first, now: datetime) -> float | None:
+    """Units used per day from the consume/spoil events of the last 120 days, or None when there is too little
+    history (fewer than 2 uses, or under 14 days of data). Shared by forecast() and forecast_many()."""
+    if len(uses) < 2:
+        return None
+    first = first if first.tzinfo else first.replace(tzinfo=timezone.utc)
+    span = (now - first).total_seconds() / 86400
+    if span < 14:
+        return None
+    rate = float(sum(q for q, _ in uses)) / span
+    return rate if rate > 0 else None
+
+
 def forecast(db: Session, product: Product, now: datetime | None = None) -> tuple[float, float] | None:
     """(units used per day, days until it runs out) from the last 120 days of use, or None
     when there is too little history to say (fewer than 2 uses, or under 14 days of data)."""
@@ -102,14 +115,35 @@ def forecast(db: Session, product: Product, now: datetime | None = None) -> tupl
         return None
     first = db.scalar(select(func.min(StockEvent.at)).where(StockEvent.product_id == product.id,
                                                              StockEvent.at >= since))
-    first = first if first.tzinfo else first.replace(tzinfo=timezone.utc)
-    span = (now - first).total_seconds() / 86400
-    if span < 14:
-        return None
-    rate = float(sum(q for q, _ in uses)) / span
-    if rate <= 0:
+    rate = _use_rate(uses, first, now)
+    if rate is None:
         return None
     return rate, float(in_stock(db, product.id)) / rate
+
+
+def forecast_many(db: Session, product_ids: list[str], stock: dict[str, Decimal],
+                  now: datetime | None = None) -> dict[str, tuple[float, float]]:
+    """forecast() for many products in ONE query. `stock` is the units at home per product id (missing = none).
+    Products without a forecast are left out of the result."""
+    if not product_ids:
+        return {}
+    now = now or datetime.now(timezone.utc)
+    since = now - timedelta(days=120)
+    uses: dict[str, list] = {}
+    firsts: dict[str, datetime] = {}
+    for pid, kind, quantity, at in db.execute(select(StockEvent.product_id, StockEvent.kind, StockEvent.quantity,
+                                                      StockEvent.at).where(StockEvent.product_id.in_(product_ids),
+                                                                           StockEvent.at >= since)):
+        if kind in ("consume", "spoil"):
+            uses.setdefault(pid, []).append((quantity, at))
+        if pid not in firsts or at < firsts[pid]:
+            firsts[pid] = at       # the first event of ANY kind, like forecast()'s min(at)
+    out = {}
+    for pid, u in uses.items():
+        rate = _use_rate(u, firsts[pid], now)
+        if rate is not None:
+            out[pid] = (rate, float(stock.get(pid, Decimal(0))) / rate)
+    return out
 
 
 RUN_OUT_DAYS = 4  # put it on the list when the forecast says it runs out within this many days

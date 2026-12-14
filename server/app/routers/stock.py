@@ -9,7 +9,7 @@ from ..deps import HouseholdAccess, household_access
 from ..models import Location, Product, StockEntry, StockEvent, Store
 from ..schemas import ConsumeIn, EntryPatch, OpenIn, PurchaseIn, StockEntryOut, StockEventOut, StockProductOut, UndoIn
 from ..services import stock as svc
-from .products import product_out
+from .products import _chunks, product_out, products_out
 
 router = APIRouter(prefix="/api/households/{household_id}/stock", tags=["stock"])
 
@@ -28,11 +28,16 @@ def overview(a: HouseholdAccess = Depends(household_access), db: Session = Depen
     by_product: dict[str, list[StockEntry]] = {}
     for e in entries:
         by_product.setdefault(e.product_id, []).append(e)
+    products = {}
+    for part in _chunks(list(by_product)):
+        products.update({p.id: p for p in db.scalars(select(Product).where(Product.id.in_(part)))})
+    shown = [pid for pid in by_product if pid in products]
+    outs = dict(zip(shown, products_out(db, [products[pid] for pid in shown])))   # one batch, not 8 queries per product
     out = []
-    for pid, es in by_product.items():
-        p = db.get(Product, pid)
+    for pid in shown:
+        es = by_product[pid]
         es.sort(key=lambda e: (e.best_before or date.max, e.purchased_at))
-        out.append(StockProductOut(product=product_out(db, p), total=sum(e.quantity for e in es),
+        out.append(StockProductOut(product=outs[pid], total=sum(e.quantity for e in es),
                                    entries=[StockEntryOut.model_validate(e) for e in es]))
     out.sort(key=lambda s: (s.product.next_best_before or date.max, s.product.name.lower()))
     return out
