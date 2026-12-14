@@ -119,3 +119,11 @@ def market_hints(a: HouseholdAccess = Depends(household_access), db: Session = D
     """Open items that a shop with online prices lists: {item_id: {store, price, on_sale, previous_price...}}."""
     from ..services import market
     return market.shopping_market(db, a.household.id)
+
+
+@router.get("/market/receipt-check")
+def market_receipt_check(days: int | None = None, a: HouseholdAccess = Depends(household_access),
+                         db: Session = Depends(get_db)):
+    """Do the shops' online prices match what your receipts say you paid there? (newest first; `days` limits how far back)"""
+    from ..services import market
+    return market.receipt_check(db, a.household.id, days=max(1, min(days, 3650)) if days else None)

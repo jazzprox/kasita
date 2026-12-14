@@ -11,7 +11,7 @@ The single-unit price is what we keep; when only a case exists, case price / pie
 import logging
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import httpx
@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..models import MarketPrice, MarketPriceChange, Product, ProductBarcode
+from ..models import MarketPrice, MarketPriceChange, Product, ProductBarcode, StockEvent, Store
 
 log = logging.getLogger("kasita.market")
 RETAILERS = {"mangusa": {"name": "Mangusa Hypermarket", "api": "https://www.mangusahypermarket.com/wp-json/wc/store/v1/products"}}
@@ -175,6 +175,58 @@ def shopping_market(db: Session, household_id: str) -> dict[str, dict]:
     return out
 
 
+TOLERANCE = Decimal("0.02")  # prices within 2% (and 0.05) count as the same
+
+
+def _price_on(db: Session, retailer: str, sku: str, day: date, now_row: MarketPrice) -> tuple[Decimal, str]:
+    """The shop's price on `day` from the price history, else today's with basis "current"
+    (the history only starts when Kasita first saw the product)."""
+    end = datetime.combine(day, datetime.max.time(), tzinfo=timezone.utc)
+    row = db.scalar(select(MarketPriceChange).where(MarketPriceChange.retailer == retailer, MarketPriceChange.sku == sku,
+                                                    MarketPriceChange.at <= end).order_by(MarketPriceChange.at.desc()).limit(1))
+    return (row.price, "that day") if row else (now_row.price, "current")
+
+
+def receipt_check(db: Session, household_id: str, days: int | None = None) -> dict:
+    """Do the shop's online prices agree with what the receipts say you paid there?
+
+    Every priced purchase at a store of a retailer (store name starts with the retailer's, e.g. "Mangusa ...")
+    of a product whose barcode the retailer lists. `basis` says whether the online price is the one on the
+    purchase day (from the price history) or today's, when the history starts later: only "that day" rows
+    prove a mismatch. Case-price derived offers (`pack_note`) are skipped, they are not a shelf price."""
+    since = datetime.now(timezone.utc) - timedelta(days=days) if days else None
+    q = (select(StockEvent, Product, Store).join(Product, Product.id == StockEvent.product_id)
+         .join(Store, Store.id == StockEvent.store_id)
+         .where(StockEvent.household_id == household_id, StockEvent.kind == "purchase", StockEvent.unit_price.is_not(None),
+                StockEvent.unit_price > 0).order_by(StockEvent.at.desc()))
+    if since:
+        q = q.where(StockEvent.at >= since)
+    rows = []
+    for ev, product, store in db.execute(q):
+        retailer = next((r for r in RETAILERS if store.name.lower().startswith(r)), None)
+        if not retailer:
+            continue
+        sku_row = None
+        for b in product.barcodes:
+            for sku in skus(b.barcode):
+                sku_row = sku_row or db.scalar(select(MarketPrice).where(MarketPrice.retailer == retailer, MarketPrice.sku == sku))
+        if not sku_row or sku_row.pack_note:
+            continue
+        online, basis = _price_on(db, retailer, sku_row.sku, ev.at.date(), sku_row)
+        diff = (ev.unit_price - online).quantize(Decimal("0.01"))
+        same = abs(diff) < Decimal("0.05") or abs(diff) / online <= TOLERANCE
+        rows.append({"product_id": product.id, "product": product.name, "store": store.name, "date": ev.at.date(),
+                     "paid": ev.unit_price, "online": online, "difference": diff,
+                     "percent": (diff / online * 100).quantize(Decimal("0.1")), "basis": basis,
+                     "status": "same" if same else ("paid_more" if diff > 0 else "paid_less"),
+                     "on_sale_online": sku_row.on_sale})
+    proven = [r for r in rows if r["basis"] == "that day"]
+    return {"rows": rows,
+            "summary": {"compared": len(rows), "same": sum(r["status"] == "same" for r in rows),
+                        "differ": sum(r["status"] != "same" for r in rows),
+                        "proven_compared": len(proven), "proven_differ": sum(r["status"] != "same" for r in proven)}}
+
+
 def digest(db: Session, household_id: str) -> str | None:
     """Weekly note: products you own that are on sale, or moved >= 10% since last week, with the shop's price."""
     week = datetime.now(timezone.utc) - timedelta(days=8)
@@ -189,4 +241,7 @@ def digest(db: Session, household_id: str) -> str | None:
                 lines.append(f"{p.name}: {o['price']} at {o['store']} (was {o['regular_price']}), on sale")
             elif moved:
                 lines.append(f"{p.name}: {'down' if o['price'] < prev else 'up'} to {o['price']} (was {prev}) at {o['store']}")
+    for r in receipt_check(db, household_id, days=8)["rows"]:
+        if r["basis"] == "that day" and r["status"] != "same":
+            lines.append(f"{r['product']}: receipt {r['paid']} vs {r['online']} online at {r['store']} on {r['date']}")
     return ("Online prices for things you buy:\n" + "\n".join(f"• {x}" for x in lines[:12])) if lines else None
