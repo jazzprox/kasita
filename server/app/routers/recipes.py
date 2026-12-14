@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..deps import HouseholdAccess, household_access
@@ -45,14 +45,23 @@ def _recipe(db: Session, hid: str, rid: str) -> Recipe:
     return r
 
 
+def _outs(db: Session, recipes: list[Recipe]) -> list[dict]:
+    """Recipes with their ingredients and what is in stock: stock for ALL ingredients in one query."""
+    stock = svc.in_stock_many(db, [i.product_id for r in recipes for i in r.ingredients])
+    out = []
+    for r in recipes:
+        ings = []
+        for i in r.ingredients:
+            have = stock.get(i.product_id, Decimal(0)) if i.product_id else Decimal(0)
+            ings.append({"id": i.id, "name": i.name, "product_id": i.product_id, "quantity": i.quantity,
+                         "amount": i.amount, "in_stock": have, "have": bool(i.product_id) and have >= i.quantity})
+        out.append({"id": r.id, "title": r.title, "minutes": r.minutes, "steps": r.steps or [], "ingredients": ings,
+                    "ready": all(x["have"] for x in ings), "source_url": r.source_url, "servings": r.servings})
+    return out
+
+
 def _out(db: Session, r: Recipe) -> dict:
-    ings = []
-    for i in r.ingredients:
-        have = svc.in_stock(db, i.product_id) if i.product_id else Decimal(0)
-        ings.append({"id": i.id, "name": i.name, "product_id": i.product_id, "quantity": i.quantity,
-                     "amount": i.amount, "in_stock": have, "have": bool(i.product_id) and have >= i.quantity})
-    return {"id": r.id, "title": r.title, "minutes": r.minutes, "steps": r.steps or [], "ingredients": ings,
-            "ready": all(x["have"] for x in ings), "source_url": r.source_url, "servings": r.servings}
+    return _outs(db, [r])[0]
 
 
 def _match(products: list[Product], name: str) -> Product | None:
@@ -73,8 +82,9 @@ def _match(products: list[Product], name: str) -> Product | None:
 
 @router.get("/recipes")
 def list_recipes(a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Recipe).where(Recipe.household_id == a.household.id).order_by(Recipe.title)).all()
-    return [_out(db, r) for r in rows]
+    rows = db.scalars(select(Recipe).options(selectinload(Recipe.ingredients))
+                      .where(Recipe.household_id == a.household.id).order_by(Recipe.title)).all()
+    return _outs(db, list(rows))
 
 
 @router.post("/recipes", status_code=201)
@@ -172,12 +182,14 @@ def get_plan(start: date | None = None, days: int = 7, a: HouseholdAccess = Depe
     days = max(1, min(days, 31))
     rows = {m.day: m for m in db.scalars(select(MealPlan).where(
         MealPlan.household_id == a.household.id, MealPlan.day >= start, MealPlan.day < start + timedelta(days=days)))}
+    ids = {m.recipe_id for m in rows.values() if m.recipe_id}
+    recipes = db.scalars(select(Recipe).options(selectinload(Recipe.ingredients)).where(Recipe.id.in_(ids))).all() if ids else []
+    shown = dict(zip([r.id for r in recipes], _outs(db, list(recipes))))
     out = []
     for n in range(days):
         d = start + timedelta(days=n)
         m = rows.get(d)
-        r = db.get(Recipe, m.recipe_id) if m and m.recipe_id else None
-        out.append({"day": d, "note": m.note if m else None, "recipe": _out(db, r) if r else None})
+        out.append({"day": d, "note": m.note if m else None, "recipe": shown.get(m.recipe_id) if m and m.recipe_id else None})
     return out
 
 

@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..deps import HouseholdAccess, household_access
@@ -63,7 +63,7 @@ def line_out(ln: ReceiptLine, p: Product | None) -> ReceiptLineOut:
 
 @router.get("", response_model=list[ReceiptOut])
 def list_receipts(limit: int = 50, a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Receipt).where(Receipt.household_id == a.household.id)
+    rows = db.scalars(select(Receipt).options(selectinload(Receipt.lines)).where(Receipt.household_id == a.household.id)
                       .order_by(Receipt.created_at.desc()).limit(min(limit, 200))).all()
     return [receipt_out(db, r) for r in rows]
 

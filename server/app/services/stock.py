@@ -22,6 +22,16 @@ def in_stock(db: Session, product_id: str) -> Decimal:
     return Decimal(total or 0)
 
 
+def in_stock_many(db: Session, product_ids) -> dict[str, Decimal]:
+    """`in_stock` for many products in one query (products with nothing are absent from the result)."""
+    ids = [i for i in set(product_ids) if i]
+    if not ids:
+        return {}
+    rows = db.execute(select(StockEntry.product_id, func.sum(StockEntry.quantity))
+                      .where(StockEntry.product_id.in_(ids), StockEntry.quantity > 0).group_by(StockEntry.product_id))
+    return {pid: Decimal(q or 0) for pid, q in rows}
+
+
 def purchase(db: Session, household_id: str, user_id: str | None, product: Product, quantity: Decimal, *,
              best_before: date | None = None, location_id: str | None = None, unit_price: Decimal | None = None,
              store_id: str | None = None, purchased_at: date | None = None,

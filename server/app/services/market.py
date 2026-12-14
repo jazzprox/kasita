@@ -140,34 +140,55 @@ def refresh_all(db: Session, retailer: str = "mangusa", client: httpx.Client | N
     return {"barcodes": len(codes), "found": found, "changed": changed, "failed": failed}
 
 
-def offers_for_product(db: Session, product: Product) -> list[dict]:
-    """Latest offers for the product's barcodes, with the previous price and the first time it was seen."""
-    out, seen = [], set()
-    for b in product.barcodes:
-        for sku in skus(b.barcode):
-            for row in db.scalars(select(MarketPrice).where(MarketPrice.sku == sku)):
+def offers_for_products(db: Session, products: list[Product]) -> dict[str, list[dict]]:
+    """Latest offers per product id, with the previous price and when it was checked: four queries in all."""
+    codes: dict[str, list[str]] = {}
+    for pid, code in db.execute(select(ProductBarcode.product_id, ProductBarcode.barcode)
+                                .where(ProductBarcode.product_id.in_([p.id for p in products]))):
+        codes.setdefault(pid, []).append(code)
+    wanted = {p.id: [sku for code in codes.get(p.id, []) for sku in skus(code)] for p in products}
+    all_skus = {s for v in wanted.values() for s in v}
+    if not all_skus:
+        return {p.id: [] for p in products}
+    rows: dict[str, list[MarketPrice]] = {}
+    for row in db.scalars(select(MarketPrice).where(MarketPrice.sku.in_(all_skus))):
+        rows.setdefault(row.sku, []).append(row)
+    changes: dict[tuple[str, str], list[MarketPriceChange]] = {}
+    for ch in db.scalars(select(MarketPriceChange).where(MarketPriceChange.sku.in_(all_skus)).order_by(MarketPriceChange.at.desc())):
+        changes.setdefault((ch.retailer, ch.sku), []).append(ch)
+    stale_before = datetime.now(timezone.utc) - timedelta(days=STALE_DAYS)
+    out: dict[str, list[dict]] = {}
+    for p in products:
+        offers, seen = [], set()
+        for sku in wanted[p.id]:
+            for row in rows.get(sku, []):
                 if (row.retailer, row.sku) in seen:
                     continue
                 seen.add((row.retailer, row.sku))
-                prev = db.scalar(select(MarketPriceChange.price).where(
-                    MarketPriceChange.retailer == row.retailer, MarketPriceChange.sku == row.sku,
-                    MarketPriceChange.price != row.price).order_by(MarketPriceChange.at.desc()).limit(1))
+                prev = next((c.price for c in changes.get((row.retailer, row.sku), []) if c.price != row.price), None)
                 fetched = row.fetched_at if row.fetched_at.tzinfo else row.fetched_at.replace(tzinfo=timezone.utc)
-                out.append({"retailer": row.retailer, "store": RETAILERS[row.retailer]["name"], "name": row.name,
-                            "price": row.price, "regular_price": row.regular_price, "on_sale": row.on_sale,
-                            "in_stock": row.in_stock, "pack_note": row.pack_note, "currency": row.currency,
-                            "url": row.url, "previous_price": prev, "checked": fetched,
-                            "stale": fetched < datetime.now(timezone.utc) - timedelta(days=STALE_DAYS)})
+                offers.append({"retailer": row.retailer, "store": RETAILERS[row.retailer]["name"], "name": row.name,
+                               "price": row.price, "regular_price": row.regular_price, "on_sale": row.on_sale,
+                               "in_stock": row.in_stock, "pack_note": row.pack_note, "currency": row.currency,
+                               "url": row.url, "previous_price": prev, "checked": fetched, "stale": fetched < stale_before})
+        out[p.id] = offers
     return out
+
+
+def offers_for_product(db: Session, product: Product) -> list[dict]:
+    """Latest offers for the product's barcodes, with the previous price and the first time it was seen."""
+    return offers_for_products(db, [product])[product.id]
 
 
 def shopping_market(db: Session, household_id: str) -> dict[str, dict]:
     """item id -> the offer for open shopping-list items that have one (for the list's hints)."""
     from ..models import ShoppingItem
     out = {}
-    for it in db.scalars(select(ShoppingItem).where(ShoppingItem.household_id == household_id,
-                                                    ShoppingItem.done.is_(False), ShoppingItem.product_id.is_not(None))):
-        offers = offers_for_product(db, it.product)
+    items = db.scalars(select(ShoppingItem).where(ShoppingItem.household_id == household_id,
+                                                  ShoppingItem.done.is_(False), ShoppingItem.product_id.is_not(None))).all()
+    by_product = offers_for_products(db, list({it.product.id: it.product for it in items}.values()))
+    for it in items:
+        offers = by_product.get(it.product_id)
         if offers:
             o = min(offers, key=lambda x: x["price"])
             out[it.id] = {k: o[k] for k in ("store", "price", "regular_price", "on_sale", "in_stock", "currency", "url",
@@ -231,8 +252,10 @@ def digest(db: Session, household_id: str) -> str | None:
     """Weekly note: products you own that are on sale, or moved >= 10% since last week, with the shop's price."""
     week = datetime.now(timezone.utc) - timedelta(days=8)
     lines = []
-    for p in db.scalars(select(Product).where(Product.household_id == household_id, Product.archived.is_(False))):
-        for o in offers_for_product(db, p):
+    products = db.scalars(select(Product).where(Product.household_id == household_id, Product.archived.is_(False))).all()
+    offers = offers_for_products(db, list(products))
+    for p in products:
+        for o in offers[p.id]:
             if o["stale"] or not o["in_stock"]:
                 continue
             prev = o["previous_price"]
