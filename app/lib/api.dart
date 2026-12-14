@@ -196,6 +196,14 @@ class Api {
     return Map<String, dynamic>.from(r as Map);
   }
 
+  /// A crash the app caught, for the server to forward to the error tracker. Only when signed in; never throws.
+  Future<void> reportError(Map<String, dynamic> report) async {
+    if (!signedIn) return;
+    try {
+      await post('/api/client-errors', report);
+    } catch (_) {}
+  }
+
   Future<dynamic> get(String p, [Map<String, String>? q]) => _send('GET', p, query: q);
   Future<dynamic> post(String p, [Object? b]) => _send('POST', p, body: b ?? {});
   Future<dynamic> patch(String p, Object b) => _send('PATCH', p, body: b);
