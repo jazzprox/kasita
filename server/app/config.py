@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     off_user_id: str = ""
     off_password: str = ""
     off_write_host: str = ""  # "openfoodfacts.net" = their staging server, for testing
+    # GlitchTip/Sentry address for error reports (see observability.py). Empty = reporting off.
+    sentry_dsn: str = ""
     # how long a barcode lookup result (found or not found) is trusted before asking again
     barcode_cache_days: int = 30
     upload_dir: str = "./uploads"

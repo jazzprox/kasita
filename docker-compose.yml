@@ -41,6 +41,7 @@ services:
       - KASITA_NTFY_TOKEN=${KASITA_NTFY_TOKEN:-}
       - KASITA_OFF_USER_ID=${KASITA_OFF_USER_ID:-}
       - KASITA_OFF_PASSWORD=${KASITA_OFF_PASSWORD:-}
+      - KASITA_SENTRY_DSN=${KASITA_SENTRY_DSN:-}
     volumes:
       - ./data/uploads:/data/uploads
     ports:

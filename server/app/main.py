@@ -8,11 +8,13 @@ from fastapi.responses import FileResponse
 from . import models  # noqa: F401  (register tables)
 from .config import settings
 from .migrate import migrate
+from .observability import init_error_reporting
 from .routers import admin, auth, bills, households, integrations, mcp, products, receipts, recipes, shopping, stock, stores
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 # httpx logs every outgoing URL at INFO; upcdatabase needs its key in the URL, so keep those out
 logging.getLogger("httpx").setLevel(logging.WARNING)
+init_error_reporting(settings.sentry_dsn)  # no-op without KASITA_SENTRY_DSN
 
 
 @asynccontextmanager

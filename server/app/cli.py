@@ -140,6 +140,9 @@ def geocode_stores(redo: bool) -> None:
 
 
 def main() -> None:
+    from .config import settings
+    from .observability import init_error_reporting
+    init_error_reporting(settings.sentry_dsn, environment="production-cli")  # a failed nightly job is reported too
     ap = argparse.ArgumentParser(prog="kasita")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create-admin")
