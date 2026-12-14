@@ -283,13 +283,15 @@ public = APIRouter(tags=["products"])
 
 
 @public.get("/api/product-images/{household_id}/{name}", include_in_schema=False)
-def product_image(household_id: str, name: str):
+def product_image(household_id: str, name: str, w: int | None = None):
     """Product photos taken in the app. No login, like the Open Food Facts images: the file
-    name is 128 random bits, so it can't be guessed."""
+    name is 128 random bits, so it can't be guessed. `?w=96|160|320` returns a small copy for lists."""
     if not re.fullmatch(r"[0-9a-f-]{36}", household_id) or not re.fullmatch(r"[0-9a-f]{32}\.jpg", name):
         raise HTTPException(404, "Not found")
     path = Path(ident.product_images_dir(household_id)) / name
-    if not path.is_file():
+    if w in ident.THUMB_WIDTHS:
+        path = ident.thumbnail_path(household_id, name, w)
+    if path is None or not path.is_file():
         raise HTTPException(404, "Not found")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
@@ -320,6 +322,7 @@ def _drop_local_photo(image_url: str | None) -> None:
         household, name = image_url.split("/api/product-images/", 1)[1].split("/", 1)
         if re.fullmatch(r"[0-9a-f]{32}\.jpg", name):
             (ident.product_images_dir(household) / name).unlink(missing_ok=True)
+            ident.drop_thumbnails(household, name)
 
 
 @router.post("/products/{product_id}/photo", response_model=ProductOut)

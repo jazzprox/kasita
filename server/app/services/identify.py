@@ -39,6 +39,47 @@ def product_images_dir(household_id: str) -> Path:
     return d
 
 
+THUMB_WIDTHS = (96, 160, 320)   # the only sizes served; anything else gets the original (no unbounded cache)
+
+
+def thumbnail_path(household_id: str, name: str, width: int) -> Path | None:
+    """A small copy of a stored photo, made on the first request and kept (a stored photo never changes: a
+    replaced one gets a new name). Lists show 40 px pictures; the original is ~100 KB. Regenerable, so safe to delete.
+    Falls back to the original when the photo is already small or cannot be read; None when it does not exist."""
+    src = product_images_dir(household_id) / name
+    if not src.is_file():
+        return None
+    folder = product_images_dir(household_id) / "thumbs"
+    out = folder / f"{name[:-4]}-{width}.jpg"
+    if out.is_file():
+        return out
+    try:
+        with Image.open(src) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            w0, h0 = img.size
+            # the app shows these cropped to FILL a square, so the SHORT side must be `width` (fit-inside would
+            # leave a tall photo too narrow and blurry); a very long photo is capped at twice that
+            scale = width / min(w0, h0)
+            if max(w0, h0) * scale > 2 * width:
+                scale = 2 * width / max(w0, h0)
+            if scale >= 1:
+                return src
+            img = img.resize((max(1, round(w0 * scale)), max(1, round(h0 * scale))), Image.LANCZOS)
+            folder.mkdir(exist_ok=True)
+            tmp = folder / f".{uuid.uuid4().hex}.tmp"
+            img.save(tmp, "JPEG", quality=82, optimize=True)
+            tmp.replace(out)     # atomic: two requests at once cannot leave half a file
+    except Exception:  # noqa: BLE001
+        return src
+    return out
+
+
+def drop_thumbnails(household_id: str, name: str) -> None:
+    folder = product_images_dir(household_id) / "thumbs"
+    for f in folder.glob(f"{name[:-4]}-*.jpg"):
+        f.unlink(missing_ok=True)
+
+
 def store_photo(household_id: str, data: bytes) -> tuple[str, bytes]:
     """Upright JPEG, at most 1000 px; returns (file name, jpeg bytes)."""
     try:
