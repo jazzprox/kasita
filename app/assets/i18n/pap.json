@@ -839,5 +839,14 @@
 "Language": "Idioma",
 "Texts the app does not know in your language stay in English.": "Teksto ku e app no konosé den bo idioma ta keda na Ingles.",
 "read from your photo": "lesa for di bo potrèt",
-"Also read the best-before date: {}": "Tambe a lesa e fecha di vensementu: {}"
+"Also read the best-before date: {}": "Tambe a lesa e fecha di vensementu: {}",
+"Shop prices vs receipts": "Preis di tènder vs bòn",
+"Do the online prices match what you paid?": "E preisnan online ta konkordá ku loke bo a paga?",
+"All time": "Semper",
+"Nothing to compare yet": "Ainda nada pa kompará",
+"Scan a receipt from a shop that publishes its prices online (Mangusa). Its products are checked here against the web shop.": "Skan un bòn di un tènder ku ta publiká su preisnan online (Mangusa). Su produktonan ta wòrdu kompará akinan ku e tènder web.",
+"{} compared: {} match, {} differ": "{} kompará: {} ta konkordá, {} ta difer",
+"These receipts are older than the price history, so they are compared with today’s web price. That cannot prove a difference.": "E bònnan aki ta mas bieu ku e historia di preis, p’esei nan ta wòrdu kompará ku e preis web di awe. Esei no por pruba un diferensia.",
+"Paid {} {} · online {} {}": "Pagá {} {} · online {} {}",
+"Online price is from today, not that day": "E preis online ta di awe, no di e dia ey"
 }

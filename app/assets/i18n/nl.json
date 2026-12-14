@@ -839,5 +839,14 @@
 "Language": "Taal",
 "Texts the app does not know in your language stay in English.": "Teksten die de app niet in jouw taal kent, blijven Engels.",
 "read from your photo": "van je foto afgelezen",
-"Also read the best-before date: {}": "Ook de houdbaarheidsdatum gelezen: {}"
+"Also read the best-before date: {}": "Ook de houdbaarheidsdatum gelezen: {}",
+"Shop prices vs receipts": "Winkelprijzen vs bonnetjes",
+"Do the online prices match what you paid?": "Kloppen de online prijzen met wat je betaalde?",
+"All time": "Altijd",
+"Nothing to compare yet": "Nog niets om te vergelijken",
+"Scan a receipt from a shop that publishes its prices online (Mangusa). Its products are checked here against the web shop.": "Scan een bonnetje van een winkel die zijn prijzen online zet (Mangusa). De producten worden hier met de webshop vergeleken.",
+"{} compared: {} match, {} differ": "{} vergeleken: {} kloppen, {} verschillen",
+"These receipts are older than the price history, so they are compared with today’s web price. That cannot prove a difference.": "Deze bonnetjes zijn ouder dan de prijsgeschiedenis, dus ze worden met de webprijs van vandaag vergeleken. Dat bewijst geen verschil.",
+"Paid {} {} · online {} {}": "Betaald {} {} · online {} {}",
+"Online price is from today, not that day": "Online prijs is van vandaag, niet van die dag"
 }

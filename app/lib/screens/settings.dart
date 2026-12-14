@@ -19,6 +19,7 @@ import 'receipts.dart';
 import 'recipes.dart';
 import 'securo.dart';
 import 'securo_month.dart';
+import 'price_check.dart';
 import 'spending.dart';
 import 'stores.dart';
 import '../i18n.dart';
@@ -176,6 +177,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Spending'),
             subtitle: const Text('What groceries cost, per category and store'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpendingScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.price_check),
+            title: const Text('Shop prices vs receipts'),
+            subtitle: const Text('Do the online prices match what you paid?'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceCheckScreen())),
           ),
           ListTile(
             leading: const Icon(Icons.fact_check_outlined),

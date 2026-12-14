@@ -322,6 +322,10 @@ class Api {
     for (final x in await get('${_h(hid)}/stock/price-changes', {'days': '$days'}) as List)
       Map<String, dynamic>.from(x),
   ];
+  /// Online shop prices against what the receipts say was paid there; `days` null = all time.
+  Future<Map<String, dynamic>> priceCheck(String hid, int? days) async => Map<String, dynamic>.from(
+    await get('${_h(hid)}/shopping/market/receipt-check', {if (days != null) 'days': '$days'}),
+  );
   Future<List<Map<String, dynamic>>> activity(String hid) async => [
     for (final x in await get('${_h(hid)}/stock/activity') as List) Map<String, dynamic>.from(x),
   ];
