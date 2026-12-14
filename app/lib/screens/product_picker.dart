@@ -33,7 +33,7 @@ class _ProductPickerState extends State<ProductPicker> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final s = Kasita.read(context);
-      final all = await s.api.products(s.hid);
+      final all = [...await s.loadProducts()]; // a copy: the shared list is read-only and must keep its order
       if (widget.barcodeLessFirst) {
         all.sort((a, b) => (a.barcodes.isEmpty ? 0 : 1) - (b.barcodes.isEmpty ? 0 : 1));
       }

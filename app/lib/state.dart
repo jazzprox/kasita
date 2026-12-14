@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
@@ -8,7 +10,8 @@ import 'nearby/nearby.dart';
 /// App-wide state: who's signed in, which household is active, and the
 /// household's reference data (locations, stores) that most screens need.
 class AppState extends ChangeNotifier {
-  final Api api = Api();
+  AppState({Api? api}) : api = api ?? Api(); // the parameter is for tests
+  final Api api;
   bool ready = false;
   List<Household> households = [];
   Household? household;
@@ -17,6 +20,52 @@ class AppState extends ChangeNotifier {
 
   /// Bumped whenever stock or the shopping list changes, so open screens reload.
   int revision = 0;
+
+  // The household's product list, shared by the screens that need all of it (products, picker, barcode run).
+  List<Product>? _products;
+  String? _productsHousehold;
+  int _productsRevision = -1;
+  DateTime? _productsAt;
+  Future<List<Product>>? _productsLoading;
+  String _productsLoadingKey = '';
+  static const _productsFreshFor = Duration(seconds: 15);
+
+  /// All of the household's products. Reused while nothing changed on this device ([revision]) and for at most
+  /// 15 s (another phone or an agent may have changed stock meanwhile), and only one request runs at a time, so
+  /// screens that open together share it. The list is read-only: copy it before sorting. [force] always asks.
+  Future<List<Product>> loadProducts({bool force = false}) async {
+    final hid = household?.id;
+    final rev = revision;
+    final key = '$hid#$rev';
+    final cached = _products;
+    if (!force &&
+        cached != null &&
+        _productsHousehold == hid &&
+        _productsRevision == rev &&
+        _productsAt != null &&
+        DateTime.now().difference(_productsAt!) < _productsFreshFor) {
+      return cached;
+    }
+    final running = _productsLoading;
+    if (!force && running != null && _productsLoadingKey == key) return running;
+    final load = api.products(this.hid).then((list) {
+      final shared = List<Product>.unmodifiable(list);
+      if (revision == rev && household?.id == hid) {
+        _products = shared;
+        _productsHousehold = hid;
+        _productsRevision = rev;
+        _productsAt = DateTime.now();
+      }
+      return shared;
+    });
+    _productsLoading = load;
+    _productsLoadingKey = key;
+    try {
+      return await load;
+    } finally {
+      if (identical(_productsLoading, load)) _productsLoading = null;
+    }
+  }
 
   String get hid => household!.id;
 
@@ -52,8 +101,9 @@ class AppState extends ChangeNotifier {
   Future<void> selectHousehold(Household h) async {
     household = h;
     ensureWidgetKey(api, h.id);
-    locations = await api.locations(h.id);
-    stores = await api.stores(h.id);
+    final (loadedLocations, loadedStores) = await (api.locations(h.id), api.stores(h.id)).wait; // side by side
+    locations = loadedLocations;
+    stores = loadedStores;
     revision++;
     notifyListeners();
     refreshNearby(api, h.id, stores); // store reminders: fresh list and fences (when switched on)
@@ -75,6 +125,7 @@ class AppState extends ChangeNotifier {
     await api.logout();
     households = [];
     household = null;
+    _products = null;
     notifyListeners();
   }
 

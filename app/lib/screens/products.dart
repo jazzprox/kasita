@@ -21,7 +21,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _load() async {
     final s = Kasita.read(context);
-    final all = await s.api.products(s.hid);
+    final all = await s.loadProducts();
     if (mounted) setState(() => _all = all);
   }
 

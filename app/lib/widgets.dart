@@ -42,6 +42,13 @@ class ProductThumb extends StatelessWidget {
   final double size;
   const ProductThumb(this.url, {super.key, this.size = 44});
 
+  /// Photos taken in Kasita have small copies on the server (`?w=96|160|320`, short side = w): a list of 40 px
+  /// pictures should not download ~100 KB each. Open Food Facts pictures are already small and are used as they are.
+  static String sized(String url, double pixels) {
+    if (!url.contains('/api/product-images/') || url.contains('?')) return url;
+    return '$url?w=${pixels <= 96 ? 96 : (pixels <= 160 ? 160 : 320)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -54,7 +61,13 @@ class ProductThumb extends StatelessWidget {
     if (url == null || url!.isEmpty) return fallback;
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
-      child: Image.network(url!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback),
+      child: Image.network(
+        sized(url!, size * MediaQuery.devicePixelRatioOf(context)),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      ),
     );
   }
 }

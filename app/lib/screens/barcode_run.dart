@@ -66,7 +66,7 @@ class _BarcodeRunScreenState extends State<BarcodeRunScreen> {
   Future<void> _load() async {
     final s = Kasita.read(context);
     try {
-      final all = await s.api.products(s.hid);
+      final all = await s.loadProducts();
       if (!mounted) return;
       setState(() {
         _queue = all.where((p) => p.barcodes.isEmpty).toList();
