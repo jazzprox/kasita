@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from ..db import get_db
 from ..deps import Caller, current_user, get_caller
 from ..models import Household, Invite, Location, Membership, RefreshToken, User
 from ..schemas import AcceptInviteIn, ChangePasswordIn, LoginIn, RefreshIn, TokensOut, UserOut
+from ..services import throttle
 from ..security import hash_password, make_access_token, new_token, token_hash, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -27,10 +28,13 @@ def issue_tokens(db: Session, user: User, device: str = "") -> TokensOut:
 
 
 @router.post("/login", response_model=TokensOut)
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    throttle.check(request, body.email)
     user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
     if not user or not verify_password(body.password, user.password_hash):
+        throttle.fail(request, body.email)
         raise HTTPException(401, "Wrong email or password")
+    throttle.succeed(request, body.email)
     return issue_tokens(db, user, body.device)
 
 
@@ -47,12 +51,15 @@ def refresh(body: RefreshIn, db: Session = Depends(get_db)):
 
 
 @router.post("/change-password", response_model=TokensOut)
-def change_password(body: ChangePasswordIn, caller: Caller = Depends(get_caller), db: Session = Depends(get_db)):
+def change_password(body: ChangePasswordIn, request: Request, caller: Caller = Depends(get_caller),
+                    db: Session = Depends(get_db)):
     """Needs the current password. Signs out every device, then returns a fresh session for this one."""
     if caller.api_key_household:
         raise HTTPException(403, "API keys cannot change a password")
     user = db.get(User, caller.user.id)
+    throttle.check(request, user.email)
     if not verify_password(body.current_password, user.password_hash):
+        throttle.fail(request, user.email)
         raise HTTPException(400, "Current password is wrong")
     if body.new_password == body.current_password:
         raise HTTPException(400, "The new password must be different")
@@ -72,7 +79,7 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
 
 
 @router.post("/accept-invite", response_model=TokensOut)
-def accept_invite(body: AcceptInviteIn, db: Session = Depends(get_db)):
+def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(get_db)):
     """Join a household with an invite. Creates the account if the email is new."""
     inv = db.scalar(select(Invite).where(Invite.token_hash == token_hash(body.token)))
     if not inv or inv.used_at or _aware(inv.expires_at) < datetime.now(timezone.utc):
@@ -82,7 +89,9 @@ def accept_invite(body: AcceptInviteIn, db: Session = Depends(get_db)):
     email = body.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if user:
+        throttle.check(request, email)
         if not body.password or not verify_password(body.password, user.password_hash):
+            throttle.fail(request, email)
             raise HTTPException(401, "This email already has an account: enter its password to join")
     else:
         if not body.name or not body.password:
