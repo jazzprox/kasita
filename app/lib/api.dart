@@ -14,6 +14,25 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Waits for a server-side AI job: polls `fetch` (the job's status JSON) until it is done or failed.
+/// A failed job throws the same [ApiException] the plain request would have. The job lives in the
+/// server's memory, so a 404 means the server restarted: the caller shows it and the user retries.
+Future<Map<String, dynamic>> pollJob(Future<Map<String, dynamic>> Function() fetch,
+    {Duration every = const Duration(seconds: 2), Duration limit = const Duration(minutes: 6)}) async {
+  final end = DateTime.now().add(limit);
+  while (true) {
+    await Future<void>.delayed(every);
+    final j = await fetch();
+    switch (j['status']) {
+      case 'done':
+        return Map<String, dynamic>.from(j['result'] as Map? ?? {});
+      case 'failed':
+        throw ApiException((j['code'] as int?) ?? 500, (j['error'] ?? 'The request failed').toString());
+    }
+    if (DateTime.now().isAfter(end)) throw ApiException(504, 'This took too long, please try again');
+  }
+}
+
 /// Talks to a Kasita server. Keeps the refresh token in secure storage and
 /// quietly swaps it for a new access token when a request comes back 401.
 class Api {
@@ -166,6 +185,17 @@ class Api {
     return r.bodyBytes;
   }
 
+  /// Starts a slow AI request as a background job (`?background=true` → 202 + job id) and waits for it,
+  /// so it survives proxy timeouts and a phone that sleeps mid-request. Older servers answer the plain
+  /// request directly; that answer is returned as it is.
+  Future<Map<String, dynamic>> _job(String hid, Future<dynamic> started) async {
+    final r = await started;
+    if (r is Map && r['job_id'] is String && r['status'] == 'running') {
+      return pollJob(() async => Map<String, dynamic>.from(await get('${_h(hid)}/jobs/${r['job_id']}')));
+    }
+    return Map<String, dynamic>.from(r as Map);
+  }
+
   Future<dynamic> get(String p, [Map<String, String>? q]) => _send('GET', p, query: q);
   Future<dynamic> post(String p, [Object? b]) => _send('POST', p, body: b ?? {});
   Future<dynamic> patch(String p, Object b) => _send('PATCH', p, body: b);
@@ -231,8 +261,8 @@ class Api {
       Product.fromJson(await post('${_h(hid)}/products/$pid/barcodes?barcode=${Uri.encodeQueryComponent(code)}'));
 
   /// Photo of a pack -> suggested name/brand/size/category and the photo's URL (ChatGPT reads it).
-  Future<Map<String, dynamic>> identifyProduct(String hid, Uint8List photo) async =>
-      Map<String, dynamic>.from(await upload('${_h(hid)}/products/identify', [(photo, 'product.jpg')]));
+  Future<Map<String, dynamic>> identifyProduct(String hid, Uint8List photo) =>
+      _job(hid, upload('${_h(hid)}/products/identify?background=true', [(photo, 'product.jpg')]));
   Future<BarcodeResult> barcode(String hid, String code) async =>
       BarcodeResult.fromJson(await get('${_h(hid)}/barcodes/${Uri.encodeComponent(code)}'));
 
@@ -241,8 +271,8 @@ class Api {
       (await post('${_h(hid)}/stock/purchase', body) as Map)['event_id'] as String?;
   Future<Map<String, dynamic>> spending(String hid, int days) async =>
       Map<String, dynamic>.from(await get('${_h(hid)}/stock/spending', {'days': '$days'}));
-  Future<Map<String, dynamic>> cook(String hid, String? note) async =>
-      Map<String, dynamic>.from(await post('${_h(hid)}/cook', {'note': note}));
+  Future<Map<String, dynamic>> cook(String hid, String? note) =>
+      _job(hid, post('${_h(hid)}/cook?background=true', {'note': note}));
   Future<Map<String, dynamic>> contribute(String hid, String pid) async =>
       Map<String, dynamic>.from(await post('${_h(hid)}/products/$pid/contribute'));
 
@@ -253,8 +283,8 @@ class Api {
       patch('${_h(hid)}/stock/entries/$entryId', body);
 
   /// Photo of a printed date -> {"date": "YYYY-MM-DD" | null, "printed": text}.
-  Future<Map<String, dynamic>> readDate(String hid, Uint8List photo) async =>
-      Map<String, dynamic>.from(await upload('${_h(hid)}/stock/read-date', [(photo, 'date.jpg')]));
+  Future<Map<String, dynamic>> readDate(String hid, Uint8List photo) =>
+      _job(hid, upload('${_h(hid)}/stock/read-date?background=true', [(photo, 'date.jpg')]));
 
   /// What shops that publish prices online (Mangusa) charge for this product, matched by barcode.
   Future<List<Map<String, dynamic>>> marketPrices(String hid, String pid) async => [
@@ -267,8 +297,8 @@ class Api {
   };
 
   /// A deli / scale label photo -> {name, weight_kg, price_per_kg, total, best_before, packed_on}.
-  Future<Map<String, dynamic>> readLabel(String hid, Uint8List photo) async =>
-      Map<String, dynamic>.from(await upload('${_h(hid)}/stock/read-label', [(photo, 'label.jpg')]));
+  Future<Map<String, dynamic>> readLabel(String hid, Uint8List photo) =>
+      _job(hid, upload('${_h(hid)}/stock/read-label?background=true', [(photo, 'label.jpg')]));
 
   /// Spending per Nutri-Score grade / NOVA group over the last [days].
   Future<Map<String, dynamic>> nutrition(String hid, int days) async =>
@@ -307,8 +337,8 @@ class Api {
       Map<String, dynamic>.from(await post('${_h(hid)}/recipes', body));
   Future<void> deleteRecipe(String hid, String id) => delete('${_h(hid)}/recipes/$id');
   /// A proposed week of dinners from the pantry and the cheapest known prices (saves nothing).
-  Future<Map<String, dynamic>> planSuggest(String hid, {int days = 7, String? note}) async =>
-      Map<String, dynamic>.from(await post('${_h(hid)}/plan/suggest', {'days': days, if (note != null && note.isNotEmpty) 'note': note}));
+  Future<Map<String, dynamic>> planSuggest(String hid, {int days = 7, String? note}) =>
+      _job(hid, post('${_h(hid)}/plan/suggest?background=true', {'days': days, if (note != null && note.isNotEmpty) 'note': note}));
 
   /// Accept a proposal: recipes, the week plan and the shopping list are made. Returns the names put on the list.
   Future<List<String>> planApply(String hid, List<dynamic> days) async =>

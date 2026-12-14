@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -132,19 +133,15 @@ def patch_entry(entry_id: str, body: EntryPatch, a: HouseholdAccess = Depends(ho
 
 
 @router.post("/read-date")
-async def read_date(file: UploadFile = File(...), a: HouseholdAccess = Depends(household_access),
-                    db: Session = Depends(get_db)):
+async def read_date(file: UploadFile = File(...), background: bool = False,
+                    a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
     """Photo of the date printed on a pack -> {"date": "YYYY-MM-DD" | null} (household's ChatGPT)."""
-    from ..services import codex, identify
+    from ..services import identify, jobs
     data = await file.read(20 * 1024 * 1024 + 1)
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "Photo is larger than 20 MB")
-    try:
-        return identify.read_date(db, a.household.id, data)
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    except codex.CodexError as e:
-        raise HTTPException(502, str(e)) from e
+    hid = a.household.id
+    return await run_in_threadpool(jobs.run, hid, background, db, lambda s: identify.read_date(s, hid, data))
 
 
 
@@ -169,19 +166,15 @@ def activity(limit: int = 60, a: HouseholdAccess = Depends(household_access), db
 
 
 @router.post("/read-label")
-async def read_label(file: UploadFile = File(...), a: HouseholdAccess = Depends(household_access),
-                     db: Session = Depends(get_db)):
+async def read_label(file: UploadFile = File(...), background: bool = False,
+                     a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
     """Photo of a deli / scale label -> weight (kg), price per kg, total, dates (household's ChatGPT)."""
-    from ..services import codex, identify
+    from ..services import identify, jobs
     data = await file.read(20 * 1024 * 1024 + 1)
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "Photo is larger than 20 MB")
-    try:
-        return identify.read_label(db, a.household.id, data)
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    except codex.CodexError as e:
-        raise HTTPException(502, str(e)) from e
+    hid = a.household.id
+    return await run_in_threadpool(jobs.run, hid, background, db, lambda s: identify.read_label(s, hid, data))
 
 
 @router.get("/nutrition")

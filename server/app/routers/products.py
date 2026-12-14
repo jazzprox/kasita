@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -264,19 +265,16 @@ def category_list(a: HouseholdAccess = Depends(household_access), db: Session = 
 
 
 @router.post("/products/identify")
-async def identify_product(file: UploadFile = File(...), a: HouseholdAccess = Depends(household_access),
-                           db: Session = Depends(get_db)):
+async def identify_product(file: UploadFile = File(...), background: bool = False,
+                           a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
     """Photo of a pack -> suggested name, brand, size, category (via the household's ChatGPT).
     Nothing is created; the app opens the New-product form with these values."""
     data = await file.read(20 * 1024 * 1024 + 1)
     if len(data) > 20 * 1024 * 1024:
         raise HTTPException(413, "Photo is larger than 20 MB")
-    try:
-        return ident.identify(db, a.household.id, data)
-    except ValueError as e:
-        raise HTTPException(422, str(e)) from e
-    except codex.CodexError as e:
-        raise HTTPException(502, str(e)) from e
+    from ..services import jobs
+    hid = a.household.id
+    return await run_in_threadpool(jobs.run, hid, background, db, lambda s: ident.identify(s, hid, data))
 
 
 public = APIRouter(tags=["products"])
@@ -307,12 +305,13 @@ def contribute_product(product_id: str, a: HouseholdAccess = Depends(household_a
 
 
 @router.post("/cook")
-def what_can_i_cook(body: CookIn, a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
-    """Meal ideas from what is at home, soon-expiring things first (the household's ChatGPT)."""
-    try:
-        return cooking.suggest(db, a.household.id, body.note)
-    except codex.CodexError as e:
-        raise HTTPException(502, str(e)) from e
+def what_can_i_cook(body: CookIn, background: bool = False, a: HouseholdAccess = Depends(household_access),
+                    db: Session = Depends(get_db)):
+    """Meal ideas from what is at home, soon-expiring things first (the household's ChatGPT).
+    `?background=true` answers 202 + job id at once; poll GET /jobs/{id}."""
+    from ..services import jobs
+    hid = a.household.id
+    return jobs.run(hid, background, db, lambda s: cooking.suggest(s, hid, body.note))
 
 
 

@@ -207,15 +207,14 @@ class AutoPlanIn(BaseModel):
 
 
 @router.post("/plan/suggest")
-def plan_suggest(body: AutoPlanIn, a: HouseholdAccess = Depends(household_access), db: Session = Depends(get_db)):
-    """A proposed week of dinners from the pantry and the cheapest known prices. Saves nothing: apply it with POST /plan/apply."""
-    from ..services import codex, mealplan
-    try:
-        return mealplan.propose(db, a.household.id, body.start, body.days, body.note, body.budget, match=_match)
-    except codex.CodexError as e:
-        raise HTTPException(502, str(e)) from e
-    except (ValueError, KeyError) as e:
-        raise HTTPException(422, f"Could not plan: {e}") from e
+def plan_suggest(body: AutoPlanIn, background: bool = False, a: HouseholdAccess = Depends(household_access),
+                 db: Session = Depends(get_db)):
+    """A proposed week of dinners from the pantry and the cheapest known prices. Saves nothing: apply it with POST /plan/apply.
+    `?background=true` answers 202 + job id at once; poll GET /jobs/{id}."""
+    from ..services import jobs, mealplan
+    hid = a.household.id
+    return jobs.run(hid, background, db,
+                    lambda s: mealplan.propose(s, hid, body.start, body.days, body.note, body.budget, match=_match))
 
 
 class ApplyDay(BaseModel):
