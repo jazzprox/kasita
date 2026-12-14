@@ -4,7 +4,7 @@
 #   - the dump is fresh (< 36 h) and the gzip is intact
 #   - it loads without a single SQL error
 #   - the table set and alembic revision match the live database
-#   - the core tables have rows, and no table has more rows than live + 0 (a dump can't be from the future)
+#   - the core tables have rows, and the stock ledger is identical to live (append-only: nothing changed, nothing lost)
 # Pings Healthchecks (URL in ~/.config/secrets/kasita-hc-drill): success, or /fail with the reason.
 set -uo pipefail
 DEST=${KASITA_BACKUP_DIR:-/home/getout/Workshop/backups/kasita}
@@ -48,6 +48,23 @@ for t in users households products stock_events; do
   [ "$r" -le "$l" ] || [ "$t" != stock_events ] || fail "stock_events has more rows in the dump ($r) than live ($l): the ledger is append-only"
   SUMMARY="$SUMMARY $t=$r/$l"
 done
-MSG="restored $(basename "$DUMP") (${AGE} h old, $(du -h "$DUMP" | cut -f1)); rows restore/live:$SUMMARY; migration $REV_R"
+# The ledger is append-only (rule 7): every event in the restore must exist in live, identical, and no event that
+# was already in live when the dump was taken may be missing from the restore.
+LEDGER_COLS="id, md5(concat_ws('|', household_id, product_id, entry_id, kind, quantity, unit_price, store_id, user_id, at))"
+LIVE_IDS=$(mktemp); trap 'cleanup; rm -f "$LIVE_IDS"' EXIT
+docker exec kasita-db psql -U kasita -d kasita -Atc "copy (select $LEDGER_COLS, extract(epoch from at) from stock_events) to stdout" > "$LIVE_IDS"
+DUMP_EPOCH=$(stat -c %Y "$DUMP")
+CHECK=$({
+  echo "create temp table live_ledger(id text, h text, ep numeric);"
+  echo "copy live_ledger from stdin;"
+  cat "$LIVE_IDS"
+  echo '\.'
+  echo "select (select count(*) from stock_events s left join live_ledger l on l.id = s.id where l.id is null or l.h <> md5(concat_ws('|', s.household_id, s.product_id, s.entry_id, s.kind, s.quantity, s.unit_price, s.store_id, s.user_id, s.at))) || ' ' || (select count(*) from live_ledger l where l.ep < $DUMP_EPOCH - 300 and not exists (select 1 from stock_events s where s.id = l.id));"
+} | docker exec -i "$NAME" psql -U kasita -d kasita -v ON_ERROR_STOP=1 -Atq 2>&1) || fail "ledger comparison could not run: ${CHECK:0:200}"
+read -r CHANGED LOST <<< "$CHECK"
+[ "$CHANGED" = 0 ] || fail "$CHANGED stock events in the restore differ from live or are unknown to live: the ledger must be append-only"
+[ "$LOST" = 0 ] || fail "$LOST stock events that existed when the dump was taken are missing from the restore"
+NEWEST=$(q "select coalesce(to_char(max(at),'YYYY-MM-DD HH24:MI'),'-') from stock_events")
+MSG="restored $(basename "$DUMP") (${AGE} h old, $(du -h "$DUMP" | cut -f1)); rows restore/live:$SUMMARY; ledger identical to live (newest event $NEWEST); migration $REV_R"
 log "OK: $MSG"
 [ -n "$PING" ] && curl -fsS -m 10 --retry 3 -o /dev/null --data-raw "$MSG" "$PING" || true
