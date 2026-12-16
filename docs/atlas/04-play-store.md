@@ -71,3 +71,11 @@ Everything is encrypted in transit (HTTPS) and, except crash logs, deleted with 
 Also leaving the server, without personal identity: barcodes to Open Food/Products/Beauty Facts and
 UPCitemdb, store names and addresses to OpenStreetMap Nominatim. The phone itself loads map tiles
 from OpenStreetMap (which sees its IP address).
+
+## Who can reach the server (2026-12-16)
+
+The Play app only calls `/api/`, so **`/api/` is open to every country**; the web app, `/mcp` and
+`/docs` stay behind the country check. Two places, keep them in step:
+- nginx `/etc/nginx/sites-available/kasita.conf`: `location /api/` has the CrowdSec ban but no
+  country check (previous file: `kasita.conf.bak-2026-12-16`).
+- Cloudflare WAF rule "Curacao Geolocation": exception for this host with a path starting `/api/`.
