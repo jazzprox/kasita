@@ -26,6 +26,11 @@ class RefreshIn(BaseModel):
     refresh_token: str
 
 
+class DeleteAccountIn(BaseModel):
+    password: str
+    delete_households: bool = False  # required when a household has no other owner
+
+
 class ChangePasswordIn(BaseModel):
     current_password: str
     new_password: str = Field(min_length=10, max_length=200)

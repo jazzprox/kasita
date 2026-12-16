@@ -72,6 +72,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # `flutter run/build` without --flavor means the sideloaded build (see lib/store.dart)
+  default-flavor: github
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

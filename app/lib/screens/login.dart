@@ -4,6 +4,8 @@ import 'package:flutter/material.dart' hide Text;
 import '../api.dart';
 import '../main.dart';
 import '../i18n.dart';
+import '../store.dart';
+import 'about.dart';
 
 class LoginScreen extends StatefulWidget {
   final String? inviteToken;
@@ -151,6 +153,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                           : Text(_joining ? 'Join household' : 'Sign in'),
                     ),
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => openLink(context, privacyUrl),
+                        child: const Text('Privacy policy'),
+                      ),
+                      TextButton(onPressed: () => openLink(context, termsUrl), child: const Text('Terms')),
+                    ],
                   ),
                 ],
               ),

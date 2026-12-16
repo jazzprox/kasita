@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -117,6 +118,15 @@ class AppState extends ChangeNotifier {
   void changed() {
     revision++;
     notifyListeners();
+  }
+
+  /// The server no longer knows this account: sign out and drop the offline copies.
+  Future<void> accountDeleted() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final k in prefs.getKeys().where((k) => k.startsWith('shopping.')).toList()) {
+      await prefs.remove(k);
+    }
+    await signOut();
   }
 
   Future<void> signOut() async {

@@ -210,6 +210,15 @@ class Api {
   Future<dynamic> delete(String p) => _send('DELETE', p);
 
   // --- typed helpers ------------------------------------------------------
+  /// What deleting your account would take with it.
+  Future<Map<String, dynamic>> deletionPlan() async =>
+      Map<String, dynamic>.from(await get('/api/auth/me/deletion') as Map);
+  Future<void> deleteAccount(String password, {bool deleteHouseholds = false}) => _send(
+    'DELETE',
+    '/api/auth/me',
+    body: {'password': password, 'delete_households': deleteHouseholds},
+  );
+
   Future<List<Household>> households() async =>
       (await get('/api/households') as List).map((e) => Household.fromJson(e)).toList();
   Future<Household> createHousehold(String name) async =>

@@ -120,3 +120,7 @@ def test_server_side_failures_are_reported_but_client_mistakes_are_not(reporting
     sentry_sdk.flush()
     assert len(reporting.events) == 1
     assert "the AI service is down" in json.dumps(reporting.events[0])
+
+
+def test_email_addresses_are_blanked():
+    assert obs.redact("no account for someone.else+x@example.co.uk here") == "no account for [email] here"

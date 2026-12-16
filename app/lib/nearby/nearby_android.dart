@@ -14,9 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../store.dart';
 import 'nearby_logic.dart';
 
-bool get nearbySupported => Platform.isAndroid;
+bool get nearbySupported => !isPlayStore && Platform.isAndroid;
 
 const _kSettings = 'nearby.settings';
 const _kCache = 'nearby.cache';
@@ -100,6 +101,7 @@ Future<void> refreshNearby(Api api, String hid, List<Store> stores, {List<Map<St
 }
 
 Future<void> disableNearby() async {
+  if (!nearbySupported) return;
   final settings = await loadNearbySettings();
   await _writeJson(_kSettings, settings.copyWith(enabled: false).toJson());
   try {

@@ -1,4 +1,5 @@
-# Builds the signed Kasita Android app and publishes it as a GitHub release.
+# Builds the signed Kasita Android app and publishes it as a GitHub release (flavor "github"),
+# and the Google Play bundle as a workflow artifact (flavor "play", uploaded to Play by hand).
 # Needs repository secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD.
 name: Android app
 
@@ -68,7 +69,7 @@ jobs:
       - run: flutter analyze
 
       - name: Build APK
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        run: flutter build apk --release --flavor github --build-number=${{ github.run_number }}
 
       - name: Publish release
         env:
@@ -78,7 +79,7 @@ jobs:
           # zero-padded so the releases page (which sorts tags as text) lists 0012 above 0009
           TAG=$(printf 'android-%04d' "$N")
           ../scripts/release-notes.sh > notes.md
-          cp build/app/outputs/flutter-apk/app-release.apk "kasita-$N.apk"
+          cp build/app/outputs/flutter-apk/app-github-release.apk "kasita-$N.apk"
           gh release create "$TAG" "kasita-$N.apk" --title "Kasita build $N" --notes-file notes.md --latest
 
       # One-time tidy, idempotent: older releases had unpadded tags (android-9) that sorted
@@ -97,3 +98,76 @@ jobs:
             gh release edit "$old" --tag "$new" --title "Kasita build $n" --notes-file old-notes.md
             echo "moved $old -> $new"
           done
+
+  # Google Play bundle: no self-updater, no location (see app/lib/store.dart). Same build number
+  # and signing key as the APK. Kept apart so a failure here never holds back the APK release.
+  play:
+    needs: check
+    if: needs.check.outputs.has_keys == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.5"
+          channel: stable
+          cache: true
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/kasita-release.jks
+          printf 'storeFile=kasita-release.jks\nstorePassword=%s\nkeyAlias=kasita\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+
+      - run: flutter pub get
+      - run: flutter test --flavor play
+
+      - name: Build bundle
+        run: flutter build appbundle --release --flavor play --build-number=${{ github.run_number }}
+
+      # What Play would reject, or what the privacy page says this build does not do.
+      - name: Check the bundle
+        env:
+          BUNDLETOOL: "1.18.3" # latest on 2026-12-16
+        run: |
+          AAB=build/app/outputs/bundle/playRelease/app-play-release.aab
+          curl -sSfL -o "$RUNNER_TEMP/bundletool.jar" \
+            "https://github.com/google/bundletool/releases/download/$BUNDLETOOL/bundletool-all-$BUNDLETOOL.jar"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > play-manifest.xml
+          grep -o 'uses-permission[^>]*android:name="[^"]*"' play-manifest.xml | sed 's/.*android:name="//; s/"$//' | sort > play-permissions.txt
+          grep -o 'targetSdkVersion="[0-9]*"' play-manifest.xml > play-target-sdk.txt
+          { echo "### Play bundle"; cat play-target-sdk.txt; echo; sed 's/^/- /' play-permissions.txt; } >> "$GITHUB_STEP_SUMMARY"
+          cat play-target-sdk.txt play-permissions.txt
+          if grep -E 'REQUEST_INSTALL_PACKAGES|_LOCATION|POST_NOTIFICATIONS' play-permissions.txt; then
+            echo "::error::the Play build must not ask for these"; exit 1
+          fi
+          if grep -E 'UpdateFileProvider|native_geofence\.receivers' play-manifest.xml; then
+            echo "::error::github-only components are in the Play manifest"; exit 1
+          fi
+          if unzip -p "$AAB" base/lib/arm64-v8a/libapp.so | grep -qa 'api.github.com/repos/jazzprox'; then
+            echo "::error::the self-updater is compiled into the Play build"; exit 1
+          fi
+          cp "$AAB" "kasita-play-${{ github.run_number }}.aab"
+
+      - uses: actions/upload-artifact@v7 # v7.0.2, latest on 2026-12-16
+        with:
+          name: kasita-play-${{ github.run_number }}
+          if-no-files-found: error
+          path: |
+            app/kasita-play-${{ github.run_number }}.aab
+            app/play-manifest.xml
+            app/play-permissions.txt

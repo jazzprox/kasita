@@ -44,6 +44,18 @@ def create_admin(email: str, name: str, household: str | None) -> None:
     print(f"password: {password}")
 
 
+def demo_seed(email: str) -> None:
+    """(Re)create the app-store reviewer's demo account. Only the password goes to stdout."""
+    from .services import demo
+    with SessionLocal() as db:
+        try:
+            password = demo.seed(db, email)
+        except ValueError as e:
+            sys.exit(str(e))
+    print(f"demo account {email} ready", file=sys.stderr)
+    print(password)
+
+
 def digest(kind: str, dry_run: bool) -> None:
     """Send the expiry or weekly digest for every household (nothing when there is no news)."""
     from .services import digest as dg
@@ -149,6 +161,8 @@ def main() -> None:
     c.add_argument("--email", required=True)
     c.add_argument("--name", required=True)
     c.add_argument("--household")
+    m = sub.add_parser("demo-seed", help="create the reviewer's demo account and household (prints the password)")
+    m.add_argument("--email", required=True)
     d = sub.add_parser("digest", help="push the expiry or weekly digest to ntfy")
     d.add_argument("kind", choices=["expiry", "weekly", "freezer", "budget", "waste", "securo-month", "market"])
     d.add_argument("--dry-run", action="store_true")
@@ -159,6 +173,8 @@ def main() -> None:
     args = ap.parse_args()
     if args.cmd == "create-admin":
         create_admin(args.email, args.name, args.household)
+    elif args.cmd == "demo-seed":
+        demo_seed(args.email)
     elif args.cmd == "digest":
         digest(args.kind, args.dry_run)
     elif args.cmd == "market-refresh":

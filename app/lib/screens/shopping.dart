@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Text;
@@ -158,12 +160,36 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   final _speech = SpeechToText();
   bool _listening = false;
 
+  /// Before Android asks for the microphone, say what it is for. Only until it is allowed.
+  Future<bool> _explainMicrophone() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return true;
+    if (await Permission.microphone.isGranted) return true;
+    if (!mounted) return false;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.mic_none),
+        title: const Text('Add items by voice'),
+        content: const Text(
+          'Kasita needs the microphone to hear the items you say. It listens only after you tap the mic '
+          "button. Your phone's speech recognition turns it into text. Kasita does not store or upload the audio.",
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    return go == true && mounted;
+  }
+
   /// Hold forth: "milk, two breads and dish soap" becomes three items.
   Future<void> _voice() async {
     if (_listening) {
       await _speech.stop();
       return;
     }
+    if (!await _explainMicrophone()) return;
     final ok = await _speech.initialize(
       onStatus: (st) {
         if (mounted && (st == 'done' || st == 'notListening')) setState(() => _listening = false);

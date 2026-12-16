@@ -8,8 +8,8 @@ from ..config import settings
 from ..db import get_db
 from ..deps import Caller, current_user, get_caller
 from ..models import Household, Invite, Location, Membership, RefreshToken, User
-from ..schemas import AcceptInviteIn, ChangePasswordIn, LoginIn, RefreshIn, TokensOut, UserOut
-from ..services import throttle
+from ..schemas import AcceptInviteIn, ChangePasswordIn, DeleteAccountIn, LoginIn, RefreshIn, TokensOut, UserOut
+from ..services import accounts, throttle
 from ..security import hash_password, make_access_token, new_token, token_hash, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -122,3 +122,37 @@ def accept_invite(body: AcceptInviteIn, request: Request, db: Session = Depends(
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
     return user
+
+
+def _own_session(caller: Caller = Depends(get_caller)) -> Caller:
+    if caller.api_key_household:
+        raise HTTPException(403, "API keys cannot delete an account")
+    return caller
+
+
+@router.get("/me/deletion")
+def deletion_preview(caller: Caller = Depends(_own_session), db: Session = Depends(get_db)):
+    """What deleting this account would take with it: households with no other owner, and who else is in them."""
+    return {"households": [{"id": h.id, "name": h.name, "other_members": n}
+                           for h, n in accounts.doomed_households(db, caller.user)],
+            "last_admin": accounts.is_last_admin(db, caller.user)}
+
+
+@router.delete("/me", status_code=204)
+def delete_me(body: DeleteAccountIn, request: Request, caller: Caller = Depends(_own_session),
+              db: Session = Depends(get_db)):
+    """Delete your own account. Needs the password; `delete_households` when a household would be left without
+    an owner. Signs out every device and removes your agent and widget keys."""
+    user = db.get(User, caller.user.id)
+    throttle.check(request, user.email)
+    if not verify_password(body.password, user.password_hash):
+        throttle.fail(request, user.email)
+        raise HTTPException(400, "Current password is wrong")
+    if accounts.is_last_admin(db, user):
+        raise HTTPException(409, "You are the only server administrator. Make someone else an administrator first.")
+    if accounts.doomed_households(db, user) and not body.delete_households:
+        raise HTTPException(409, "You are the only owner of a household. Confirm that it may be deleted too.")
+    gone = accounts.delete_account(db, user)
+    db.commit()
+    for hid in gone:
+        accounts.remove_files(hid)

@@ -12,6 +12,7 @@ _BEARER = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
 _NAMED = re.compile(r"(?i)((?:api[_-]?key|apikey|key|token|secret|password|passwd|authorization|auth|signature)[\"']?\s*[=:]\s*[\"']?)[^\s\"'&,;)]+")
 _URL_QUERY = re.compile(r"(https?://[^\s\"'?#]+)\?[^\s\"'#]*")
 _LONG_TOKEN = re.compile(r"\b[A-Za-z0-9_-]{40,}\b")
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _REQUEST_PARTS = ("data", "cookies", "headers", "query_string", "env")
 
 
@@ -20,6 +21,7 @@ def redact(text):
     if not isinstance(text, str):
         return text
     text = _URL_QUERY.sub(r"\1?[redacted]", text)
+    text = _EMAIL.sub("[email]", text)
     text = _BEARER.sub(r"\1[redacted]", text)
     text = _NAMED.sub(r"\1[redacted]", text)
     return _LONG_TOKEN.sub("[redacted]", text)

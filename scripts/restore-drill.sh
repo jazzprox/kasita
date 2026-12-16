@@ -50,16 +50,21 @@ for t in users households products stock_events; do
 done
 # The ledger is append-only (rule 7): every event in the restore must exist in live, identical, and no event that
 # was already in live when the dump was taken may be missing from the restore.
-LEDGER_COLS="id, md5(concat_ws('|', household_id, product_id, entry_id, kind, quantity, unit_price, store_id, user_id, at))"
+# user_id is compared apart: deleting an account blanks it in live (the only allowed change to the log).
+LEDGER_COLS="id, md5(concat_ws('|', household_id, product_id, entry_id, kind, quantity, unit_price, store_id, at)), coalesce(user_id, '')"
 LIVE_IDS=$(mktemp); trap 'cleanup; rm -f "$LIVE_IDS"' EXIT
 docker exec kasita-db psql -U kasita -d kasita -Atc "copy (select $LEDGER_COLS, extract(epoch from at) from stock_events) to stdout" > "$LIVE_IDS"
 DUMP_EPOCH=$(stat -c %Y "$DUMP")
 CHECK=$({
-  echo "create temp table live_ledger(id text, h text, ep numeric);"
+  echo "create temp table live_ledger(id text, h text, uid text, ep numeric);"
   echo "copy live_ledger from stdin;"
   cat "$LIVE_IDS"
   echo '\.'
-  echo "select (select count(*) from stock_events s left join live_ledger l on l.id = s.id where l.id is null or l.h <> md5(concat_ws('|', s.household_id, s.product_id, s.entry_id, s.kind, s.quantity, s.unit_price, s.store_id, s.user_id, s.at))) || ' ' || (select count(*) from live_ledger l where l.ep < $DUMP_EPOCH - 300 and not exists (select 1 from stock_events s where s.id = l.id));"
+  echo "create temp table live_households(id text);"
+  echo "copy live_households from stdin;"
+  ql "select id from households"
+  echo '\.'
+  echo "select (select count(*) from stock_events s left join live_ledger l on l.id = s.id where l.id is null and exists (select 1 from live_households lh where lh.id = s.household_id) or l.h <> md5(concat_ws('|', s.household_id, s.product_id, s.entry_id, s.kind, s.quantity, s.unit_price, s.store_id, s.at)) or (l.uid <> '' and l.uid <> coalesce(s.user_id, ''))) || ' ' || (select count(*) from live_ledger l where l.ep < $DUMP_EPOCH - 300 and not exists (select 1 from stock_events s where s.id = l.id));"
 } | docker exec -i "$NAME" psql -U kasita -d kasita -v ON_ERROR_STOP=1 -Atq 2>&1) || fail "ledger comparison could not run: ${CHECK:0:200}"
 read -r CHANGED LOST <<< "$CHECK"
 [ "$CHANGED" = 0 ] || fail "$CHANGED stock events in the restore differ from live or are unknown to live: the ledger must be append-only"

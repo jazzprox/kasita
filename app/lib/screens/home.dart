@@ -23,6 +23,7 @@ import 'scan.dart';
 import 'settings.dart';
 import 'shopping.dart';
 import '../i18n.dart';
+import '../store.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -111,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final st = Kasita.read(context);
     ensureWidgetKey(st.api, st.hid);
     // a new build on GitHub? at start, then on resume at most every 6 hours
-    if (updatesSupported) {
+    if (!isPlayStore && updatesSupported) {
       updater.start();
       _lifecycle = AppLifecycleListener(onResume: updater.maybeCheck);
     }
