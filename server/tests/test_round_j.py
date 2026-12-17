@@ -135,6 +135,19 @@ def test_recipe_import_from_schema_org(client, jazz, monkeypatch):
     assert again == []  # already on the list
 
 
+def test_recipe_import_without_ai_never_asks_chatgpt(client, jazz, monkeypatch):
+    h, hid = jazz
+    monkeypatch.setattr(recipe_import, "fetch", lambda url: "<html><body>Just a story about soup.</body></html>")
+
+    def never(*a, **k):
+        raise AssertionError("ChatGPT was asked")
+
+    monkeypatch.setattr(recipe_import, "from_ai", never)
+    r = client.post(f"/api/households/{hid}/recipes/import", headers=h,
+                    json={"url": "https://example.com/soup", "ai": False})
+    assert r.status_code == 422 and r.json()["detail"] == "No recipe found on that page"
+
+
 def test_recipe_import_refuses_private_addresses(client, jazz):
     h, hid = jazz
     for url in ("http://127.0.0.1:3008/api/health", "http://localhost/x", "file:///etc/passwd"):

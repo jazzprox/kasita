@@ -104,6 +104,7 @@ def save_recipe(body: RecipeIn, a: HouseholdAccess = Depends(household_access), 
 
 class ImportIn(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
+    ai: bool = True  # false: only the page's own recipe data (the Play build sends this)
 
 
 @router.post("/recipes/import", status_code=201)
@@ -112,7 +113,7 @@ def import_recipe(body: ImportIn, a: HouseholdAccess = Depends(household_access)
     matched to the pantry; what isn't there can go on the list with 'Plan' / 'Missing to list'."""
     from ..services import recipe_import as ri
     try:
-        got = ri.read(db, a.household.id, body.url)
+        got = ri.read(db, a.household.id, body.url, ai=body.ai)
     except ri.ImportError_ as e:
         raise HTTPException(422, str(e)) from e
     products = db.scalars(select(Product).where(Product.household_id == a.household.id,

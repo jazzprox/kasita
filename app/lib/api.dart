@@ -366,8 +366,9 @@ class Api {
       List<String>.from((await post('${_h(hid)}/plan/apply', {'days': days}))['added_to_list'] as List);
 
   /// A recipe from a web page (its schema.org data, else ChatGPT reads it).
-  Future<Map<String, dynamic>> importRecipe(String hid, String url) async =>
-      Map<String, dynamic>.from(await post('${_h(hid)}/recipes/import', {'url': url}));
+  /// [ai] false: only the page's own recipe data, never ChatGPT.
+  Future<Map<String, dynamic>> importRecipe(String hid, String url, {bool ai = true}) async =>
+      Map<String, dynamic>.from(await post('${_h(hid)}/recipes/import', {'url': url, 'ai': ai}));
   Future<List<String>> missingToList(String hid, String id) async =>
       List<String>.from((await post('${_h(hid)}/recipes/$id/missing-to-list'))['added'] as List);
   Future<Map<String, dynamic>> cooked(String hid, String id, List<Map<String, dynamic>> items) async =>

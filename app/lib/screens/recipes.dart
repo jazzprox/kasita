@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -62,7 +63,7 @@ Future<String?> importRecipe(BuildContext context, {String? url}) async {
     ),
   );
   try {
-    final r = await s.api.importRecipe(s.hid, link);
+    final r = await s.api.importRecipe(s.hid, link, ai: aiFeatures);
     if (!context.mounted) return null;
     Navigator.of(context).pop();
     final have = (r['ingredients'] as List).where((i) => i['product_id'] != null).length;
@@ -569,6 +570,7 @@ class _WeekPlanScreenState extends State<WeekPlanScreen> {
       appBar: AppBar(
         title: const Text('Week plan'),
         actions: [
+          if (aiFeatures)
           TextButton.icon(
             onPressed: _planWeek,
             icon: const Icon(Icons.auto_awesome),

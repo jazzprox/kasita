@@ -93,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
         case 'pass':
           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PantryPassScreen()));
         case 'receipt':
-          scanReceipt(context);
+          if (aiFeatures) scanReceipt(context);
       }
     });
     // the widget's + and title open the shopping list
@@ -103,7 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     HomeWidget.initiallyLaunchedFromHomeWidget().then(fromWidget).catchError((_) {});
     _widgetSub = HomeWidget.widgetClicked.listen(fromWidget);
-    // Share -> Kasita: photos become a receipt, text goes on the shopping list
+    // Share -> Kasita: photos become a receipt (not in the Play build), text goes on the shopping list
     ReceiveSharingIntent.instance.getInitialMedia().then((files) {
       if (files.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _shared(files));
       ReceiveSharingIntent.instance.reset();
@@ -118,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     actions.setShortcutItems([
       ShortcutItem(type: 'pass', localizedTitle: tr('Pantry pass')),
-      ShortcutItem(type: 'receipt', localizedTitle: tr('Scan receipt')),
+      if (aiFeatures) ShortcutItem(type: 'receipt', localizedTitle: tr('Scan receipt')),
       ShortcutItem(type: 'shopping', localizedTitle: tr('Shopping list')),
     ]);
   }

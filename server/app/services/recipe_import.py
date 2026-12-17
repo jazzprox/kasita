@@ -162,7 +162,7 @@ def from_ai(db, household_id: str, text: str) -> dict | None:
             "steps": [str(s) for s in got.get("steps") or []][:40]}
 
 
-def read(db, household_id: str, url: str) -> dict:
+def read(db, household_id: str, url: str, ai: bool = True) -> dict:
     """{"title", "minutes", "servings", "ingredients": [(amount, item)], "steps", "via": "page"|"chatgpt"}"""
     page = fetch(url)
     r = from_json_ld(page)
@@ -170,6 +170,8 @@ def read(db, household_id: str, url: str) -> dict:
         r["ingredients"] = [split_ingredient(x) for x in r["ingredients"]]
         r["via"] = "page"
         return r
+    if not ai:
+        raise ImportError_("No recipe found on that page")
     from . import codex
     try:
         r = from_ai(db, household_id, f"Page: {url}\n\n{page_text(page)}")

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -258,7 +259,7 @@ class _PantryPassScreenState extends State<PantryPassScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (adding && x.batches.isNotEmpty)
+                        if (aiFeatures && adding && x.batches.isNotEmpty)
                           IconButton(
                             tooltip: tr('Photo of its date'),
                             icon: const Icon(Icons.event_outlined),

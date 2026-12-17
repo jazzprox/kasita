@@ -12,6 +12,19 @@
     <!-- In-app updates: hand a downloaded Kasita APK (from the GitHub release) to the installer -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application>
+        <activity android:name=".MainActivity">
+            <!-- Share -> Kasita (ChatGPT reads it, so not in the Play build): a receipt photo (or several) from the gallery or WhatsApp -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
         <!-- native_geofence: geofence events, re-register after reboot, optional foreground work -->
         <receiver android:name="com.chunkytofustudios.native_geofence.receivers.NativeGeofenceBroadcastReceiver"
                   android:exported="true"/>

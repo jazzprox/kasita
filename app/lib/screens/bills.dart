@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -64,6 +65,7 @@ class _BillsScreenState extends State<BillsScreen> {
   double get _selectedTotal => _selection.fold(0, (n, b) => n + (b.total ?? 0));
 
   Future<void> _add() async {
+    if (!aiFeatures) return _addByHand(); // no photo reading in the Play build
     final how = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -577,7 +579,7 @@ List<PopupMenuEntry<String>> billActions(Bill b, {bool edit = true}) => [
       value: 'edit',
       child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Edit')),
     ),
-  if (!b.booked)
+  if (aiFeatures && !b.booked)
     PopupMenuItem(
       value: 'retake',
       child: ListTile(
@@ -585,7 +587,7 @@ List<PopupMenuEntry<String>> billActions(Bill b, {bool edit = true}) => [
         title: Text(b.hasPhoto ? 'Retake photos' : 'Add photos'),
       ),
     ),
-  if (!b.booked && b.hasPhoto && !b.reading)
+  if (aiFeatures && !b.booked && b.hasPhoto && !b.reading)
     const PopupMenuItem(
       value: 'reread',
       child: ListTile(leading: Icon(Icons.refresh), title: Text('Read again')),
@@ -994,13 +996,13 @@ class _BillScreenState extends State<BillScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (!b.booked)
+                    if (aiFeatures && !b.booked)
                       OutlinedButton.icon(
                         onPressed: () => _menu('retake'),
                         icon: const Icon(Icons.add_a_photo_outlined),
                         label: Text(b.hasPhoto ? 'Retake photos' : 'Add photos'),
                       ),
-                    if (!b.booked && b.hasPhoto && !b.reading)
+                    if (aiFeatures && !b.booked && b.hasPhoto && !b.reading)
                       OutlinedButton.icon(
                         onPressed: () => _menu('reread'),
                         icon: const Icon(Icons.refresh),

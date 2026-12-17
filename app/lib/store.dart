@@ -7,6 +7,10 @@ import 'package:flutter/services.dart' show appFlavor;
 /// A compile-time constant, so what sits behind `!isPlayStore` is left out of the Play binary.
 const isPlayStore = appFlavor == 'play';
 
+/// Whether the app offers anything that sends photos or text to ChatGPT. Not in the Play build: Play wants
+/// in-app reporting for AI-generated content, and the ChatGPT sign-in is not one OpenAI offers to other apps.
+const aiFeatures = !isPlayStore;
+
 /// The public pages the app links to.
 const privacyUrl = 'https://www.jazzproxy.com/kasita/privacy/';
 const termsUrl = 'https://www.jazzproxy.com/kasita/terms/';

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -174,7 +175,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     final list = _list;
     return Scaffold(
       appBar: AppBar(title: const Text('Receipts')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !aiFeatures ? null : FloatingActionButton.extended(
         onPressed: _new,
         icon: const Icon(Icons.receipt_long),
         label: const Text('Scan receipt'),
@@ -185,7 +186,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
               onRefresh: _load,
               child: ListView(
                 children: [
-                  if (_gpt != null && !_gpt!.connected)
+                  if (aiFeatures && _gpt != null && !_gpt!.connected)
                     Card(
                       margin: const EdgeInsets.all(12),
                       child: ListTile(
@@ -203,7 +204,9 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
                     const EmptyState(
                       icon: Icons.receipt_long_outlined,
                       title: 'No receipts yet',
-                      message: 'Photograph a grocery receipt: every line goes into the pantry with its price.',
+                      message: aiFeatures
+                          ? 'Photograph a grocery receipt: every line goes into the pantry with its price.'
+                          : 'Receipts read in the web app show up here.',
                     ),
                   for (final r in list)
                     ListTile(
@@ -481,7 +484,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
       appBar: AppBar(
         title: const Text('Receipt'),
         actions: [
-          if (r != null && editable && !r.reading)
+          if (aiFeatures && r != null && editable && !r.reading)
             IconButton(tooltip: tr('Read again'), icon: const Icon(Icons.refresh), onPressed: _busy ? null : _reread),
           if (r != null) IconButton(tooltip: tr('Delete'), icon: const Icon(Icons.delete_outline), onPressed: _delete),
         ],
@@ -581,7 +584,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                           Wrap(
                             spacing: 8,
                             children: [
-                              if ((r.error ?? '').contains('not connected') || (r.error ?? '').contains('sign-in'))
+                              if (aiFeatures && ((r.error ?? '').contains('not connected') || (r.error ?? '').contains('sign-in')))
                                 FilledButton(
                                   onPressed: () async {
                                     await Navigator.of(context)
@@ -590,7 +593,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                                   },
                                   child: const Text('Connect ChatGPT'),
                                 ),
-                              OutlinedButton(onPressed: _busy ? null : _reread, child: const Text('Try again')),
+                              if (aiFeatures)
+                                OutlinedButton(onPressed: _busy ? null : _reread, child: const Text('Try again')),
                             ],
                           ),
                         ],

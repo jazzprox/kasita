@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../store.dart';
 import '../api.dart';
 
 import '../main.dart';
@@ -68,6 +69,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
+            if (aiFeatures)
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: const Text('Read the date from a photo'),

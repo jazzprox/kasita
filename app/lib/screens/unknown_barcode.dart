@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -45,6 +46,7 @@ Future<Product?> productForUnknownBarcode(BuildContext context, BarcodeResult r,
                 mode: LaunchMode.externalApplication,
               ),
             ),
+          if (aiFeatures)
           ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: const Text('Take a photo of it'),

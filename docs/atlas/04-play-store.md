@@ -7,6 +7,7 @@ Two Android flavors, same `applicationId` (`cw.jazzproxy.kasita`) and signing ke
 | Ships as | APK on the GitHub release | `.aab` workflow artifact `kasita-play-N`, uploaded to Play by hand |
 | In-app updater (`lib/updates/`) | yes | **no** (Play rejects self-updating apps) |
 | Near-a-store reminders, location, notifications | yes | **no** (deliberate for the first release) |
+| ChatGPT features (receipt, bill, label and date reading; meal ideas; sharing a photo in) | yes | **no** |
 | Android sources | `src/main` + `src/github` | `src/main` + `src/play` |
 
 The Dart switch is `isPlayStore` in `lib/store.dart`. CI (`.github/workflows/android.yml`, job `play`)
@@ -57,10 +58,10 @@ Play Console → Users and permissions → invite its email with release-to-test
 
 ## Open policy points (2026-12-17)
 
-- **AI-generated content** (answer/13985936): apps that generate content with AI need in-app
-  reporting of offensive output. Kasita's ChatGPT features have none yet.
-- **ChatGPT sign-in** uses the Codex CLI client id and backend (`services/codex.py`). Play forbids
-  using a service or API against its terms; OpenAI does not document this for third-party apps.
+- **AI features are not in the Play build** (`aiFeatures` in `lib/store.dart`): Play wants in-app
+  reporting for AI-generated content, and the ChatGPT sign-in uses the Codex CLI client id, which
+  OpenAI does not offer to third-party apps. Bring them back only with both solved. So the Play app
+  itself sends nothing to OpenAI ("Shared" in the table below applies to the other builds only).
 - The privacy page does not yet mention ML Kit's diagnostics (developers.google.com/ml-kit/android-data-disclosure).
 
 ## Data safety form (from the code, 2026-12-16)

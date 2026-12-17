@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../store.dart';
 import '../main.dart';
 import '../models.dart';
 import '../prefs.dart';
@@ -52,6 +53,7 @@ class _PantryScreenState extends State<PantryScreen> {
       appBar: AppBar(
         title: const Text('Pantry'),
         actions: [
+          if (aiFeatures)
           IconButton(
             tooltip: tr('What can I cook?'),
             icon: const Icon(Icons.restaurant_menu),

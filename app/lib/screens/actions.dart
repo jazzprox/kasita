@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 
+import '../store.dart';
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
@@ -203,6 +204,7 @@ class _PurchaseSheetState extends State<_PurchaseSheet> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (aiFeatures)
                 IconButton(
                   tooltip: tr('Read the date from a photo'),
                   icon: const Icon(Icons.photo_camera_outlined),
@@ -496,12 +498,14 @@ class _WeighedSheetState extends State<_WeighedSheet> {
           const SizedBox(height: 4),
           const Text('Sold by weight: the scale label has the numbers.'),
           const SizedBox(height: 12),
+          if (aiFeatures) ...[
           OutlinedButton.icon(
             onPressed: _readLabel,
             icon: const Icon(Icons.photo_camera_outlined),
             label: const Text('Read the label'),
           ),
           const SizedBox(height: 12),
+          ],
           TextField(
             controller: _weight,
             keyboardType: num,

@@ -975,5 +975,6 @@
 "Other members who lose it: {}": "Andere leden die het kwijtraken: {}",
 "Delete these households too": "Deze huishoudens ook verwijderen",
 "Add items by voice": "Spullen inspreken",
-"Kasita needs the microphone to hear the items you say. It listens only after you tap the mic button. Your phone's speech recognition turns it into text. Kasita does not store or upload the audio.": "Kasita heeft de microfoon nodig om te horen wat je zegt. Er wordt alleen geluisterd nadat je op de microfoonknop tikt. De spraakherkenning van je telefoon zet het om in tekst. Kasita bewaart of uploadt het geluid niet."
+"Kasita needs the microphone to hear the items you say. It listens only after you tap the mic button. Your phone's speech recognition turns it into text. Kasita does not store or upload the audio.": "Kasita heeft de microfoon nodig om te horen wat je zegt. Er wordt alleen geluisterd nadat je op de microfoonknop tikt. De spraakherkenning van je telefoon zet het om in tekst. Kasita bewaart of uploadt het geluid niet.",
+"Receipts read in the web app show up here.": "Bonnetjes die in de webapp zijn gelezen, verschijnen hier."
 }
