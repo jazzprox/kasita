@@ -48,6 +48,21 @@ Other Play facts: a personal developer account created after 2023-11-13 needs a 
 Creates or resets "Demo household" with made-up data and prints only the new password. No ChatGPT
 connection. It refuses to touch an account that is not a demo account.
 
+## Automated upload
+
+The `play` CI job sends each bundle to the **internal testing** track once the repository secret
+`PLAY_SERVICE_ACCOUNT_JSON` exists. The first upload of the app has to be done by hand. Setup:
+Google Cloud project → enable "Google Play Android Developer API" → service account + JSON key →
+Play Console → Users and permissions → invite its email with release-to-testing rights for Kasita.
+
+## Open policy points (2026-12-17)
+
+- **AI-generated content** (answer/13985936): apps that generate content with AI need in-app
+  reporting of offensive output. Kasita's ChatGPT features have none yet.
+- **ChatGPT sign-in** uses the Codex CLI client id and backend (`services/codex.py`). Play forbids
+  using a service or API against its terms; OpenAI does not document this for third-party apps.
+- The privacy page does not yet mention ML Kit's diagnostics (developers.google.com/ml-kit/android-data-disclosure).
+
 ## Data safety form (from the code, 2026-12-16)
 
 Everything is encrypted in transit (HTTPS) and, except crash logs, deleted with the account.
@@ -65,6 +80,8 @@ Everything is encrypted in transit (HTTPS) and, except crash logs, deleted with 
 | App activity: app interactions (stock events) | yes | no | required | app functionality |
 | App activity: other user content (lists, recipes, notes) | yes | OpenAI, ChatGPT only | optional | app functionality |
 | App info: crash logs (no user ID; secrets and emails blanked) | yes | no | required | app functionality (bug fixing) |
+| Device or other IDs (per-install ID from Google's ML Kit barcode scanner) | yes | no | required | analytics |
+| App info: diagnostics (ML Kit: device model, OS, app version, performance) | yes | no | required | analytics |
 | Location (approximate or precise) | **no** | | | the phone's location is never read in the Play build |
 | Audio | **no** | | | speech is turned into text by the phone's recognizer |
 

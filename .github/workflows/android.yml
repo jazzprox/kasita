@@ -1,5 +1,5 @@
 # Builds the signed Kasita Android app and publishes it as a GitHub release (flavor "github"),
-# and the Google Play bundle as a workflow artifact (flavor "play", uploaded to Play by hand).
+# and the Google Play bundle (flavor "play"): a workflow artifact, also sent to Play's internal testing.
 # Needs repository secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD.
 name: Android app
 
@@ -105,6 +105,8 @@ jobs:
     needs: check
     if: needs.check.outputs.has_keys == 'true'
     runs-on: ubuntu-latest
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
     permissions:
       contents: read
     defaults:
@@ -171,3 +173,16 @@ jobs:
             app/kasita-play-${{ github.run_number }}.aab
             app/play-manifest.xml
             app/play-permissions.txt
+
+      # Internal testing track. Skipped until the secret exists (docs/atlas/04-play-store.md).
+      # Status "draft" is required while the app has never been published; after that set the
+      # repository variable PLAY_RELEASE_STATUS=completed to roll out to testers automatically.
+      - name: Upload to Google Play
+        if: env.PLAY_SERVICE_ACCOUNT_JSON != '' && github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5, latest on 2026-12-17
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: cw.jazzproxy.kasita
+          releaseFiles: app/kasita-play-${{ github.run_number }}.aab
+          tracks: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
