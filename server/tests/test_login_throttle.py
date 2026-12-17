@@ -124,3 +124,15 @@ def test_the_alert_text_hides_most_of_the_address_and_a_failed_push_is_harmless(
         raise RuntimeError("ntfy is down")
     monkeypatch.setattr(digest, "send", boom)
     throttle.notify("ip", "10.0.0.1", "x@example.com")   # must not raise
+
+
+def test_cloudflare_address_wins_over_a_forged_x_real_ip(client):
+    """Behind the Cloudflare Tunnel there's no nginx: a caller can send any X-Real-IP, but not CF-Connecting-IP."""
+    make_user()
+    for i in range(21):  # a new email and a new forged X-Real-IP every time: only the address bucket (20) can block
+        r = client.post("/api/auth/login", json={"email": f"nobody{i}@example.com", "password": "x"},
+                        headers={"CF-Connecting-IP": "203.0.113.9", "X-Real-IP": f"10.9.0.{i}"})
+    assert r.status_code == 429
+    ok = client.post("/api/auth/login", json={"email": "jazz@example.com", "password": "correct-horse-battery"},
+                     headers={"CF-Connecting-IP": "203.0.113.10", "X-Real-IP": "10.9.0.0"})
+    assert ok.status_code == 200

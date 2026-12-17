@@ -27,8 +27,14 @@ _fails: dict[str, deque] = defaultdict(deque)
 
 
 def client_ip(request: Request) -> str:
-    """nginx overwrites X-Real-IP with the address it saw; X-Forwarded-For can be forged by the caller."""
-    return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
+    """The caller's address, for throttling.
+
+    Kasita is only reachable through the Cloudflare Tunnel, and Cloudflare always overwrites
+    CF-Connecting-IP with the address it saw, so that header can't be forged. X-Real-IP is only
+    trustworthy behind an nginx that overwrites it (the old home setup); X-Forwarded-For never is.
+    """
+    return (request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip")
+            or (request.client.host if request.client else "?"))
 
 
 def _keys(request: Request, email: str) -> dict[str, str]:
