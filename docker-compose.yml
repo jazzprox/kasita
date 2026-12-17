@@ -1,5 +1,5 @@
-# Kasita on LightningFriction: API (+ web app later) and its Postgres.
-# Secrets in .env (not in git). Reached at https://kasita.jazzproxy.com via nginx + tunnel.
+# Kasita on kasita-vps (RackNerd Chicago, since 2026-12-17; was LightningFriction): API + web app and its Postgres.
+# Secrets in .env (not in git). Reached at https://kasita.jazzproxy.com via the kasita-vps Cloudflare Tunnel (/opt/cloudflared).
 name: kasita
 
 services:

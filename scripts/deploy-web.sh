@@ -11,4 +11,4 @@ tmp=$(mktemp -d)
 git archive origin/web-dist | tar -x -C "$tmp"
 find server/web -mindepth 1 ! -name .gitkeep -delete
 cp -r "$tmp"/. server/web/ && rm -rf "$tmp" server/web/BUILD_COMMIT
-docker compose up -d --build kasita
+scripts/deploy-vps.sh   # Kasita runs on kasita-vps since 2026-12-17
