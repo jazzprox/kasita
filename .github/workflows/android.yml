@@ -188,7 +188,7 @@ jobs:
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5, latest on 2026-12-17
         with:
           serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: cw.jazzproxy.kasita
+          packageName: com.jazzproxy.kasita
           releaseFiles: app/kasita-play-${{ github.run_number }}.aab
           tracks: internal
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}

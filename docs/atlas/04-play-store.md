@@ -1,6 +1,6 @@
 # Google Play build
 
-Two Android flavors, same `applicationId` (`cw.jazzproxy.kasita`) and signing key:
+Two Android flavors, same `applicationId` (`com.jazzproxy.kasita`) and signing key:
 
 | | `github` (default) | `play` |
 |---|---|---|
@@ -9,6 +9,10 @@ Two Android flavors, same `applicationId` (`cw.jazzproxy.kasita`) and signing ke
 | Near-a-store reminders, location, notifications | yes | **no** (deliberate for the first release) |
 | ChatGPT features (receipt, bill, label and date reading; meal ideas; sharing a photo in) | yes | **no** |
 | Android sources | `src/main` + `src/github` | `src/main` + `src/play` |
+
+The ID was `cw.jazzproxy.kasita` up to build 50 and changed on 2026-12-17, before the first Play
+upload. Android treats it as a different app: a phone with an older APK gets the new one installed
+next to it, and the old one has to be uninstalled by hand.
 
 The Dart switch is `isPlayStore` in `lib/store.dart`. CI (`.github/workflows/android.yml`, job `play`)
 fails if the bundle asks for install or location permissions or contains the updater.

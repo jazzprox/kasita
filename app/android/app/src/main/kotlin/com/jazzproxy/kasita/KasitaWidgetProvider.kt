@@ -1,4 +1,4 @@
-package cw.jazzproxy.kasita
+package com.jazzproxy.kasita
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -29,7 +29,7 @@ import java.net.URL
  */
 class KasitaWidgetProvider : HomeWidgetProvider() {
     companion object {
-        const val ACTION_TICK = "cw.jazzproxy.kasita.WIDGET_TICK"
+        const val ACTION_TICK = "com.jazzproxy.kasita.WIDGET_TICK"
         const val EXTRA_ITEM = "item_id"
         private const val PENDING = "pending_ticks" // item ids ticked here, not yet sent
 

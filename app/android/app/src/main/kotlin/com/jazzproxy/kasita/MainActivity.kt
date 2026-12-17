@@ -1,4 +1,4 @@
-package cw.jazzproxy.kasita
+package com.jazzproxy.kasita
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine

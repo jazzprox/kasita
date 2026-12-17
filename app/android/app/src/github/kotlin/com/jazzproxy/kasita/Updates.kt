@@ -1,4 +1,4 @@
-package cw.jazzproxy.kasita
+package com.jazzproxy.kasita
 
 import android.content.ActivityNotFoundException
 import android.content.Intent

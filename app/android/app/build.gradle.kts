@@ -14,7 +14,7 @@ val keyProps = Properties().apply {
 }
 
 android {
-    namespace = "cw.jazzproxy.kasita"
+    namespace = "com.jazzproxy.kasita"
     compileSdk = maxOf(flutter.compileSdkVersion, 37)  // receive_sharing_intent is built against 37
     ndkVersion = flutter.ndkVersion
 
@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "cw.jazzproxy.kasita"
+        applicationId = "com.jazzproxy.kasita"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

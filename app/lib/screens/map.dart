@@ -235,7 +235,7 @@ class _StoreMapScreenState extends State<StoreMapScreen> {
                   children: [
                     TileLayer(
                       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'cw.jazzproxy.kasita',
+                      userAgentPackageName: 'com.jazzproxy.kasita',
                       maxNativeZoom: 19,
                     ),
                     MarkerLayer(
