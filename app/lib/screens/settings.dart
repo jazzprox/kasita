@@ -153,7 +153,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.bolt_outlined),
             title: const Text('Bills'),
-            subtitle: const Text('Photograph utility bills and book them in Securo'),
+            subtitle: const Text(
+              securoFeatures ? 'Photograph utility bills and book them in Securo' : 'Keep track of the bills you paid',
+            ),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillsScreen())),
           ),
           ListTile(
@@ -186,12 +188,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: const Text('Do the online prices match what you paid?'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceCheckScreen())),
           ),
-          ListTile(
-            leading: const Icon(Icons.fact_check_outlined),
-            title: const Text('Groceries in Securo'),
-            subtitle: const Text('Each month: what you paid, and which payments have a receipt'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecuroMonthScreen())),
-          ),
+          if (securoFeatures)
+            ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: const Text('Groceries in Securo'),
+              subtitle: const Text('Each month: what you paid, and which payments have a receipt'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecuroMonthScreen())),
+            ),
           ListTile(
             leading: const Icon(Icons.map_outlined),
             title: const Text('Map'),
@@ -218,12 +221,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NearbyScreen())),
             ),
           if (aiFeatures)
-          ListTile(
-            leading: const Icon(Icons.auto_awesome_outlined),
-            title: const Text('ChatGPT'),
-            subtitle: const Text('Reads receipts with your ChatGPT subscription'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatGPTScreen())),
-          ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('ChatGPT'),
+              subtitle: const Text('Reads receipts with your ChatGPT subscription'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatGPTScreen())),
+            ),
           ListTile(
             leading: const Icon(Icons.language),
             title: const Text('Language'),
@@ -238,7 +241,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       for (final e in supportedLangs.entries)
                         ListTile(
-                          leading: Icon(e.key == appLang.value ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                          leading: Icon(
+                            e.key == appLang.value ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                          ),
                           title: Text(e.value),
                           onTap: () => Navigator.pop(c, e.key),
                         ),
@@ -253,7 +258,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               );
-              if (pick != null && pick != appLang.value) await setLang(pick); // the whole app restarts in the new language
+              if (pick != null && pick != appLang.value) {
+                await setLang(pick); // the whole app restarts in the new language
+              }
             },
           ),
           if (_isAdmin)
@@ -269,12 +276,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: const Text('Let OpenClaw, Hermes or Claude use Kasita (MCP)'),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AgentsScreen())),
           ),
-          ListTile(
-            leading: const Icon(Icons.account_balance_wallet_outlined),
-            title: const Text('Securo'),
-            subtitle: const Text('Link receipts to card payments'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecuroScreen())),
-          ),
+          if (securoFeatures)
+            ListTile(
+              leading: const Icon(Icons.account_balance_wallet_outlined),
+              title: const Text('Securo'),
+              subtitle: const Text('Link receipts to card payments'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SecuroScreen())),
+            ),
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

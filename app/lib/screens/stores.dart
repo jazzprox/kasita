@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
+import '../store.dart';
 import '../widgets.dart';
 import '../i18n.dart';
 
@@ -119,7 +120,8 @@ class _StoreEditScreenState extends State<StoreEditScreen> {
               help: 'Tax number printed on the receipt. Recognises this store even when the name is misread.',
               keyboard: TextInputType.number,
             ),
-            _field(_payee, 'Shows on card payments as', help: 'For linking receipts in Securo, e.g. MANGUSA'),
+            if (securoFeatures)
+              _field(_payee, 'Shows on card payments as', help: 'For linking receipts in Securo, e.g. MANGUSA'),
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<String?>(

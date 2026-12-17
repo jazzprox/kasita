@@ -8,6 +8,7 @@ Two Android flavors, same `applicationId` (`com.jazzproxy.kasita`) and signing k
 | In-app updater (`lib/updates/`) | yes | **no** (Play rejects self-updating apps) |
 | Near-a-store reminders, location, notifications | yes | **no** (deliberate for the first release) |
 | ChatGPT features (receipt, bill, label and date reading; meal ideas; sharing a photo in) | yes | **no** |
+| Securo (connect, link receipts, book bills, monthly groceries); bills are a hand-entered list | yes | **no** (`securoFeatures`) |
 | Android sources | `src/main` + `src/github` | `src/main` + `src/play` |
 
 The ID was `cw.jazzproxy.kasita` up to build 50 and changed on 2026-12-17, before the first Play

@@ -166,6 +166,9 @@ jobs:
           if unzip -p "$AAB" base/lib/arm64-v8a/libapp.so | grep -qa 'Sign in with ChatGPT'; then
             echo "::error::the ChatGPT screen is compiled into the Play build"; exit 1
           fi
+          if unzip -p "$AAB" base/lib/arm64-v8a/libapp.so | grep -qaE 'Connect Securo|Booked in Securo|Groceries in Securo'; then
+            echo "::error::Securo screens are compiled into the Play build"; exit 1
+          fi
           if unzip -p "$AAB" base/lib/arm64-v8a/libapp.so | grep -qa 'api.github.com/repos/jazzprox'; then
             echo "::error::the self-updater is compiled into the Play build"; exit 1
           fi

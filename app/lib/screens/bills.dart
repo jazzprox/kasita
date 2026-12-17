@@ -436,7 +436,7 @@ class _BillsScreenState extends State<BillsScreen> {
       floatingActionButton: _picked.isEmpty
           ? FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add), label: const Text('Add bill'))
           : null,
-      bottomNavigationBar: _picked.isEmpty
+      bottomNavigationBar: !securoFeatures || _picked.isEmpty
           ? null
           : SafeArea(
               child: Padding(
@@ -490,22 +490,27 @@ class _BillsScreenState extends State<BillsScreen> {
                     const Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
-                        'Photograph each bill you paid (water and electricity, garbage, internet...). '
-                        'ChatGPT reads what each one costs. Then tick the bills you paid together and '
-                        'Kasita finds that payment in Securo, attaches the photos and notes the breakdown.',
+                        !securoFeatures
+                            ? 'Add each bill you paid (water and electricity, garbage, internet...) to keep track of what you spend.'
+                            : 'Photograph each bill you paid (water and electricity, garbage, internet...). '
+                                  'ChatGPT reads what each one costs. Then tick the bills you paid together and '
+                                  'Kasita finds that payment in Securo, attaches the photos and notes the breakdown.',
                         textAlign: TextAlign.center,
                       ),
                     ),
                   if (open.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text('Tick the bills paid together', style: t.textTheme.titleSmall),
+                      child: Text(
+                        securoFeatures ? 'Tick the bills paid together' : 'Bills',
+                        style: t.textTheme.titleSmall,
+                      ),
                     ),
                   for (final b in open) _row(b),
                   if (booked.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                      child: Text('Booked in Securo', style: t.textTheme.titleSmall),
+                      child: Text(securoFeatures ? 'Booked in Securo' : 'Paid', style: t.textTheme.titleSmall),
                     ),
                   for (final b in booked) _row(b),
                 ],
@@ -530,6 +535,8 @@ class _BillsScreenState extends State<BillsScreen> {
           ? Icon(Icons.check_circle, color: t.colorScheme.primary)
           : b.reading
           ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+          : !securoFeatures
+          ? const Icon(Icons.receipt_long_outlined)
           : Checkbox(
               value: _picked.contains(b.id),
               onChanged: b.ready ? (v) => setState(() => v == true ? _picked.add(b.id) : _picked.remove(b.id)) : null,
@@ -592,7 +599,7 @@ List<PopupMenuEntry<String>> billActions(Bill b, {bool edit = true}) => [
       value: 'reread',
       child: ListTile(leading: Icon(Icons.refresh), title: Text('Read again')),
     ),
-  if (b.booked)
+  if (securoFeatures && b.booked)
     const PopupMenuItem(
       value: 'unlink',
       child: ListTile(leading: Icon(Icons.link_off), title: Text('Unlink from Securo')),
@@ -618,7 +625,9 @@ Future<bool> deleteBill(BuildContext context, Bill b) async {
     context: context,
     builder: (c) => AlertDialog(
       title: Text('Delete ${b.biller ?? 'this bill'}?'),
-      content: Text(b.booked ? 'Only from Kasita: what was booked in Securo stays there.' : 'The photos go too.'),
+      content: Text(
+        securoFeatures && b.booked ? 'Only from Kasita: what was booked in Securo stays there.' : 'The photos go too.',
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
@@ -839,7 +848,7 @@ class _BillScreenState extends State<BillScreen> {
           _poll = Timer(const Duration(seconds: 2), _load);
         case 'unlink':
           _fill(await s.api.unlinkBill(s.hid, widget.billId));
-          if (mounted) toast(context, 'Unlinked here. The photo and note stay in Securo.');
+          if (securoFeatures && mounted) toast(context, 'Unlinked here. The photo and note stay in Securo.');
         case 'delete':
           if (await deleteBill(context, b) && mounted) Navigator.pop(context);
       }
@@ -899,7 +908,7 @@ class _BillScreenState extends State<BillScreen> {
                       style: TextStyle(color: t.colorScheme.error),
                     ),
                   ),
-                if (b.booked)
+                if (securoFeatures && b.booked)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.check_circle, color: t.colorScheme.primary),
@@ -953,8 +962,10 @@ class _BillScreenState extends State<BillScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'The services add up to ${money(_linesSum)}, not ${money(total)}. '
-                      'The Securo note then shows only the total for this bill.',
+                      securoFeatures
+                          ? 'The services add up to ${money(_linesSum)}, not ${money(total)}. '
+                                'The Securo note then shows only the total for this bill.'
+                          : 'The services add up to ${money(_linesSum)}, not ${money(total)}.',
                       style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.error),
                     ),
                   ),
@@ -1008,7 +1019,7 @@ class _BillScreenState extends State<BillScreen> {
                         icon: const Icon(Icons.refresh),
                         label: const Text('Read again'),
                       ),
-                    if (b.booked)
+                    if (securoFeatures && b.booked)
                       OutlinedButton.icon(
                         onPressed: () => _menu('unlink'),
                         icon: const Icon(Icons.link_off),

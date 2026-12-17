@@ -175,11 +175,13 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     final list = _list;
     return Scaffold(
       appBar: AppBar(title: const Text('Receipts')),
-      floatingActionButton: !aiFeatures ? null : FloatingActionButton.extended(
-        onPressed: _new,
-        icon: const Icon(Icons.receipt_long),
-        label: const Text('Scan receipt'),
-      ),
+      floatingActionButton: !aiFeatures
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _new,
+              icon: const Icon(Icons.receipt_long),
+              label: const Text('Scan receipt'),
+            ),
       body: list == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -584,7 +586,8 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                           Wrap(
                             spacing: 8,
                             children: [
-                              if (aiFeatures && ((r.error ?? '').contains('not connected') || (r.error ?? '').contains('sign-in')))
+                              if (aiFeatures &&
+                                  ((r.error ?? '').contains('not connected') || (r.error ?? '').contains('sign-in')))
                                 FilledButton(
                                   onPressed: () async {
                                     await Navigator.of(context)
@@ -625,7 +628,7 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
                       label: const Text('Scan them all'),
                     ),
                   ),
-                if ((r.status == 'parsed' || r.status == 'confirmed') && r.total != null)
+                if (securoFeatures && (r.status == 'parsed' || r.status == 'confirmed') && r.total != null)
                   SecuroPaymentSection(receipt: r, onChanged: (updated) => setState(() => _r = updated)),
                 for (final l in r.lines ?? const <ReceiptLine>[])
                   _LineTile(

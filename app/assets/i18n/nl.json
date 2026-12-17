@@ -976,5 +976,9 @@
 "Delete these households too": "Deze huishoudens ook verwijderen",
 "Add items by voice": "Spullen inspreken",
 "Kasita needs the microphone to hear the items you say. It listens only after you tap the mic button. Your phone's speech recognition turns it into text. Kasita does not store or upload the audio.": "Kasita heeft de microfoon nodig om te horen wat je zegt. Er wordt alleen geluisterd nadat je op de microfoonknop tikt. De spraakherkenning van je telefoon zet het om in tekst. Kasita bewaart of uploadt het geluid niet.",
-"Receipts read in the web app show up here.": "Bonnetjes die in de webapp zijn gelezen, verschijnen hier."
+"Receipts read in the web app show up here.": "Bonnetjes die in de webapp zijn gelezen, verschijnen hier.",
+"Add each bill you paid (water and electricity, garbage, internet...) to keep track of what you spend.": "Voeg elke rekening toe die je betaalde (water en stroom, vuilnis, internet...) om bij te houden wat je uitgeeft.",
+"Paid": "Betaald",
+"The services add up to {}, not {}.": "De diensten tellen op tot {}, niet {}.",
+"Keep track of the bills you paid": "Houd bij welke rekeningen je betaalde"
 }

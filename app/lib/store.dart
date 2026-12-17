@@ -11,6 +11,9 @@ const isPlayStore = appFlavor == 'play';
 /// in-app reporting for AI-generated content, and the ChatGPT sign-in is not one OpenAI offers to other apps.
 const aiFeatures = !isPlayStore;
 
+/// Securo is the household's own self-hosted finance app; nothing about it belongs in the Play build.
+const securoFeatures = !isPlayStore;
+
 /// The public pages the app links to.
 const privacyUrl = 'https://www.jazzproxy.com/kasita/privacy/';
 const termsUrl = 'https://www.jazzproxy.com/kasita/terms/';

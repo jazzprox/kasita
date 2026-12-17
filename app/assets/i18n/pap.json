@@ -976,5 +976,9 @@
 "Delete these households too": "Kita e kasnan aki tambe",
 "Add items by voice": "Agregá artíkulo ku bo stèm",
 "Kasita needs the microphone to hear the items you say. It listens only after you tap the mic button. Your phone's speech recognition turns it into text. Kasita does not store or upload the audio.": "Kasita mester di e mikrofon pa tende loke bo ta bisa. E ta skucha solamente despues ku bo primi e boton di mikrofon. E rekonosementu di stèm di bo telefòn ta kombertié na teksto. Kasita no ta warda ni manda e zonido.",
-"Receipts read in the web app show up here.": "Resibunan lesá den e app di web ta parse akinan."
+"Receipts read in the web app show up here.": "Resibunan lesá den e app di web ta parse akinan.",
+"Add each bill you paid (water and electricity, garbage, internet...) to keep track of what you spend.": "Agregá kada kuenta ku bo a paga (awa i koriente, sushi, internet...) pa tene kuenta di loke bo ta gasta.",
+"Paid": "Pagá",
+"The services add up to {}, not {}.": "E servisionan ta suma {}, no {}.",
+"Keep track of the bills you paid": "Tene kuenta di e kuentanan ku bo a paga"
 }
