@@ -45,6 +45,9 @@ the household's other services, and for uptime (home box: bad RAM, power/ISP cut
   tunnel); there is no nginx in front any more.
 - **Home services** (ntfy, GlitchTip, Securo, Healthchecks) are reached over their public hostnames;
   the VPS IP is on the allowlist (Cloudflare geo rule + nginx `own-ips-sync` STATIC + CrowdSec).
+- **Sign-in rate limit** (Cloudflare, zone phase `http_ratelimit`; the free plan allows this one rule):
+  more than 5 POSTs per 10 s per IP to `/api/auth/login` or `/api/auth/accept-invite` get a 429 for 10 s.
+  On top of Kasita's own throttle. CrowdSec's blocklist and scanner bans do **not** cover Kasita since the move.
 - **Edge cache**: a Cloudflare Cache Rule keeps the web app's static files (canvaskit, js, assets) at the edge for 1 day; `/`, `/api/`, `/mcp` are never cached. `deploy-web.sh` purges the host after each deploy.
 - **Jobs**: the `ops` crontab on the VPS (digests, market refresh, backup, restore drill), TZ America/Curacao.
 - **Provider API**: RackNerd's per-VPS API only does boot/reboot/shutdown/status/info

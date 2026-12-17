@@ -78,4 +78,5 @@ The Play app only calls `/api/`, so **`/api/` is open to every country**; the we
 stay behind the country check. Since the move to the VPS (see 01-architecture-deploy.md) that check
 is only the Cloudflare WAF rule "Curacao Geolocation" (exception for this host, path starting
 `/api/`). No nginx or CrowdSec sits in front of the app any more; sign-in is protected by
-invite-only sign-up and login throttling.
+invite-only sign-up, login throttling and a Cloudflare
+rate limit on the sign-in endpoints (01-architecture-deploy.md).
