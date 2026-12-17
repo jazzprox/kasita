@@ -12,3 +12,8 @@ git archive origin/web-dist | tar -x -C "$tmp"
 find server/web -mindepth 1 ! -name .gitkeep -delete
 cp -r "$tmp"/. server/web/ && rm -rf "$tmp" server/web/BUILD_COMMIT
 scripts/deploy-vps.sh   # Kasita runs on kasita-vps since 2026-12-17
+# Static files (canvaskit.wasm, main.dart.js, assets) are cached at Cloudflare's edge for a day by a Cache Rule;
+# purge this host so the new build is served at once. Token: ~/.config/pokesync-ddns/cf_token (Cache Purge).
+curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.config/pokesync-ddns/cf_token)" -H "Content-Type: application/json" \
+  "https://api.cloudflare.com/client/v4/zones/cc2b39940bfd392e6952921ea911fb10/purge_cache" \
+  -d '{"hosts":["kasita.jazzproxy.com"]}' >/dev/null && echo "Cloudflare cache purged for kasita.jazzproxy.com"

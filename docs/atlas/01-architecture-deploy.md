@@ -45,6 +45,7 @@ the household's other services, and for uptime (home box: bad RAM, power/ISP cut
   tunnel); there is no nginx in front any more.
 - **Home services** (ntfy, GlitchTip, Securo, Healthchecks) are reached over their public hostnames;
   the VPS IP is on the allowlist (Cloudflare geo rule + nginx `own-ips-sync` STATIC + CrowdSec).
+- **Edge cache**: a Cloudflare Cache Rule keeps the web app's static files (canvaskit, js, assets) at the edge for 1 day; `/`, `/api/`, `/mcp` are never cached. `deploy-web.sh` purges the host after each deploy.
 - **Jobs**: the `ops` crontab on the VPS (digests, market refresh, backup, restore drill), TZ America/Curacao.
 - **Provider API**: RackNerd's per-VPS API only does boot/reboot/shutdown/status/info
   (`~/.config/secrets/racknerd-api`); no snapshots/reinstall, so the setup is reproducible from this repo.
