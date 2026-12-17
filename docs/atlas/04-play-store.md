@@ -43,7 +43,7 @@ Other Play facts: a personal developer account created after 2023-11-13 needs a 
 
 ## Reviewer access
 
-    docker exec kasita python -m app.cli demo-seed --email <demo address> > <file readable only by you>
+    ssh kasita-vps docker exec kasita python -m app.cli demo-seed --email <demo address> > <file readable only by you>
 
 Creates or resets "Demo household" with made-up data and prints only the new password. No ChatGPT
 connection. It refuses to touch an account that is not a demo account.
@@ -72,10 +72,10 @@ Also leaving the server, without personal identity: barcodes to Open Food/Produc
 UPCitemdb, store names and addresses to OpenStreetMap Nominatim. The phone itself loads map tiles
 from OpenStreetMap (which sees its IP address).
 
-## Who can reach the server (2026-12-16)
+## Who can reach the server (2026-12-17)
 
-The Play app only calls `/api/`, so **`/api/` is open to every country**; the web app, `/mcp` and
-`/docs` stay behind the country check. Two places, keep them in step:
-- nginx `/etc/nginx/sites-available/kasita.conf`: `location /api/` has the CrowdSec ban but no
-  country check (previous file: `kasita.conf.bak-2026-12-16`).
-- Cloudflare WAF rule "Curacao Geolocation": exception for this host with a path starting `/api/`.
+The Play app only calls `/api/`, so **`/api/` is open to every country**; the web app and `/mcp`
+stay behind the country check. Since the move to the VPS (see 01-architecture-deploy.md) that check
+is only the Cloudflare WAF rule "Curacao Geolocation" (exception for this host, path starting
+`/api/`). No nginx or CrowdSec sits in front of the app any more; sign-in is protected by
+invite-only sign-up and login throttling.
